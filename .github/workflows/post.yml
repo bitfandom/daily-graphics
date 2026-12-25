@@ -1,0 +1,19 @@
+name: Post story
+on:
+  workflow_dispatch:            # manual button only
+    inputs:
+      sport:
+        description: Which graphic to post
+        type: choice
+        options: [bithoops, bitfutbol, bitfooty]
+        default: bithoops
+jobs:
+  post:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 post_story.py
+        env:
+          SPORT: ${{ inputs.sport }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
