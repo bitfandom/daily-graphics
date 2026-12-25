@@ -1,0 +1,33 @@
+name: Daily graphics
+on:
+  schedule:
+    - cron: "0 17 * * *"        # 5pm
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:            # adds a manual "Run workflow" button
+permissions:
+  contents: write
+jobs:
+  graphics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0
+      - run: playwright install --with-deps chromium
+      - run: python daily.py
+      - name: Save graphics to the repo
+        if: always()
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -d graphics ]; then git add graphics posted.json; fi
+          git diff --cached --quiet || (git commit -m "Daily graphics" && git push)
+      - name: Keep screenshots if something broke
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "bit*.png"
