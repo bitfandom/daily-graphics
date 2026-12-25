@@ -36,6 +36,8 @@ def main():
     wanted = [sport] if sport else SITES
     results = {s: d for s, d in results.items() if s in wanted}
 
+    played = {s: d.pop("played", None) for s, d in results.items()}
+
     record, stories = Path("posted.json"), Path("stories.json")
     posted, history = load(record), load(stories)
     hashes = {s: hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
@@ -55,6 +57,7 @@ def main():
         for site in fresh:
             shutil.move(f"{site}_graphic.jpg", folder / f"{site}.jpg")
             (folder / f"{site}.id").write_text(fingerprint(fresh[site]))
+            (folder / f"{site}.played").write_text(played[site] or "")
             posted[site] = hashes[site]
         record.write_text(json.dumps(posted, indent=2))
     else:
