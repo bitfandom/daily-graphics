@@ -20,7 +20,7 @@ body{width:1080px;height:1920px;background:#0B0D14;color:#F4F5F8;
  font-family:Inter,'Helvetica Neue',Arial,sans-serif;padding:232px 90px 0;
  font-variant-numeric:tabular-nums}
 .top{display:flex;justify-content:space-between;align-items:flex-end}
-.logo{width:250px;height:auto;display:block}
+.logo{width:250px;height:124px;object-fit:contain;object-position:left top;display:block}
 .pill{border:3px solid var(--a);border-radius:99px;padding:14px 32px;font-weight:700;font-size:32px}
 .cta{display:flex;justify-content:center;align-items:baseline;font-size:38px;font-weight:700;margin-top:56px;white-space:nowrap}
 .fandom{width:390px;margin-left:14px;margin-right:3px}
