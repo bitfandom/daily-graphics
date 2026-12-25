@@ -1,6 +1,7 @@
 """Scrape all sites, then make graphics only for sports with new results."""
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,11 @@ def main():
     run("scrape_all.py")
     results = json.loads(Path("data.json").read_text(encoding="utf-8"))
 
+    # A scheduled run covers one sport; a manual run covers all three
+    sport = os.environ.get("SPORT")
+    wanted = [sport] if sport else SITES
+    results = {s: d for s, d in results.items() if s in wanted}
+
     record = Path("posted.json")
     posted = json.loads(record.read_text()) if record.exists() else {}
     hashes = {s: hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
@@ -36,10 +42,10 @@ def main():
             posted[site] = hashes[site]
         record.write_text(json.dumps(posted, indent=2))
     else:
-        print("No new results today")
+        print("No new results")
 
     # Fail the run (GitHub emails you) if any site could not be scraped
-    missing = [s for s in SITES if s not in results]
+    missing = [s for s in wanted if s not in results]
     if missing:
         sys.exit(f"Could not scrape: {', '.join(missing)}")
 
