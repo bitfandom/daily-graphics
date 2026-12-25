@@ -27,10 +27,24 @@ VALUE = re.compile(r"^[+\-\u2212]?\$?\d[\d,]*(\.\d+)?%?$")
 TEAM = re.compile(r"^[A-Z]{2,4}$")
 
 
+def latest_fixture(text):
+    """Newest fixture date on screen that isn't in the future, or None."""
+    today = datetime.now(ZoneInfo("Australia/Melbourne")).date()
+    found = []
+    for d, m, y in re.findall(r"\b(\d{2})-(\d{2})-(\d{2})\b", text):
+        try:
+            found.append(datetime(2000 + int(y), int(m), int(d)).date())
+        except ValueError:
+            continue
+    past = [day for day in found if day <= today]
+    return max(past).isoformat() if past else None
+
+
 def parse(text):
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     heading = re.search(r"Top Movers\W+([^\n]+)", text, re.I)
     data = {"date": heading.group(1).strip() if heading else None}
+    data["played"] = latest_fixture(text)
     for i, line in enumerate(lines):
         key = TABLES.get(line.lower())
         if not key:
@@ -50,8 +64,15 @@ def complete(data):
     return bool(data["date"]) and all(len(data.get(k, [])) == 5 for k in TABLES.values())
 
 
+# BitFooty season order, oldest first
+AFL_ORDER = [f"R{i}" for i in range(25)] + ["WC", "F1", "SF", "PF", "GF"]
+
+
 def earlier_tabs(label):
     """Tab labels to try if the default view has no results."""
+    if label in AFL_ORDER:
+        i = AFL_ORDER.index(label)
+        return AFL_ORDER[max(i - 3, 0):i][::-1]
     week = re.match(r"(MW|Round |R)(\d+)$", label or "")
     if week:
         prefix, n = week.group(1), int(week.group(2))
@@ -74,7 +95,7 @@ def wait_for_results(page, seconds):
 
 def latest_results(page):
     # The date / round tabs only appear once the site's data has arrived
-    tabs = re.compile(r"^\s*(\d{1,2} [A-Z][a-z]{2}|MW\d+|R\d+|GF)\s*$")
+    tabs = re.compile(r"^\s*(\d{1,2} [A-Z][a-z]{2}|MW\d+|R\d+|WC|F1|SF|PF|GF)\s*$")
     page.get_by_text(tabs).first.wait_for(timeout=60000)
     data = wait_for_results(page, 20)
     for label in earlier_tabs(data["date"]):
