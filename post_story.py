@@ -1,6 +1,7 @@
 """Post the newest graphic for one sport to your Instagram story."""
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -9,6 +10,10 @@ import urllib.request
 from pathlib import Path
 
 API = os.environ.get("IG_API", "https://graph.facebook.com")
+
+
+def commit():
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
 
 def call(path, token, data=None, params=None):
@@ -24,8 +29,12 @@ def call(path, token, data=None, params=None):
         sys.exit(f"Instagram said: {error.read().decode()}")
 
 
-def main():
-    sport = os.environ.get("SPORT", "bithoops")
+def read(name):
+    path = Path(name)
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def post(sport):
     token = os.environ.get("IG_TOKEN", "").strip()
     user = os.environ.get("IG_USER_ID", "").strip()
     if not token or not user:
@@ -35,8 +44,15 @@ def main():
     if not images:
         sys.exit(f"No graphic found for {sport}")
     image = images[-1].as_posix()
+    marker = images[-1].with_suffix(".id")
+    history = read("stories.json")
+    done = history.setdefault(sport, [])
+    if not marker.exists() or marker.read_text() in done:
+        print(f"{sport}: nothing new to post")
+        return
+
     base = os.environ.get("IMAGE_BASE") or (
-        f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/main")
+        f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/{commit()}")
     url = f"{base}/{image}"
 
     try:
@@ -57,8 +73,29 @@ def main():
     else:
         sys.exit("Instagram was still processing after a minute. Nothing was posted.")
 
-    call(f"{user}/media_publish", token, data={"creation_id": container})
-    print("Posted to your story")
+    # Record first: if the connection drops mid-publish, skip rather than double post
+    done.append(marker.read_text())
+    Path("stories.json").write_text(json.dumps(history, indent=2))
+    try:
+        call(f"{user}/media_publish", token, data={"creation_id": container})
+    except SystemExit:
+        done.pop()                      # Instagram rejected it, so allow a retry
+        Path("stories.json").write_text(json.dumps(history, indent=2))
+        raise
+    print(f"{sport}: posted to your story")
+
+
+def main():
+    sport = os.environ.get("SPORT")
+    failed = []
+    for name in [sport] if sport else ["bithoops", "bitfutbol", "bitfooty"]:
+        try:
+            post(name)
+        except SystemExit as error:
+            print(f"{name}: {error}")
+            failed.append(name)
+    if failed:
+        sys.exit(f"Not posted: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
