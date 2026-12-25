@@ -1,0 +1,48 @@
+"""Scrape all sites, then make graphics only for sports with new results."""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+SITES = ["bithoops", "bitfutbol", "bitfooty"]
+
+
+def run(script):
+    subprocess.run([sys.executable, script], check=True)
+
+
+def main():
+    Path("data.json").unlink(missing_ok=True)
+    run("scrape_all.py")
+    results = json.loads(Path("data.json").read_text(encoding="utf-8"))
+
+    record = Path("posted.json")
+    posted = json.loads(record.read_text()) if record.exists() else {}
+    hashes = {s: hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
+              for s, d in results.items()}
+    fresh = {s: d for s, d in results.items() if posted.get(s) != hashes[s]}
+
+    if fresh:
+        Path("data.json").write_text(json.dumps(fresh, ensure_ascii=False), encoding="utf-8")
+        run("make_graphics.py")
+        folder = Path("graphics") / datetime.now(ZoneInfo("Australia/Melbourne")).date().isoformat()
+        folder.mkdir(parents=True, exist_ok=True)
+        for site in fresh:
+            shutil.move(f"{site}_graphic.jpg", folder / f"{site}.jpg")
+            posted[site] = hashes[site]
+        record.write_text(json.dumps(posted, indent=2))
+    else:
+        print("No new results today")
+
+    # Fail the run (GitHub emails you) if any site could not be scraped
+    missing = [s for s in SITES if s not in results]
+    if missing:
+        sys.exit(f"Could not scrape: {', '.join(missing)}")
+
+
+if __name__ == "__main__":
+    main()
