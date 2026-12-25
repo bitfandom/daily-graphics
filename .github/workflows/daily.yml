@@ -1,7 +1,11 @@
 name: Daily graphics
 on:
-  schedule:
-    - cron: "0 17 * * *"        # 5pm
+  schedule:                     # Melbourne times
+    - cron: "0 9 * * *"         # 9am    BitFutbol
+      timezone: "Australia/Melbourne"
+    - cron: "0 17 * * *"        # 5pm    BitHoops
+      timezone: "Australia/Melbourne"
+    - cron: "0 23 * * *"        # 11pm   BitFooty
       timezone: "Australia/Melbourne"
   workflow_dispatch:            # adds a manual "Run workflow" button
 permissions:
@@ -18,6 +22,8 @@ jobs:
       - run: pip install playwright==1.60.0
       - run: playwright install --with-deps chromium
       - run: python daily.py
+        env:
+          SPORT: ${{ github.event.schedule == '0 8 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
       - name: Save graphics to the repo
         if: always()
         run: |
