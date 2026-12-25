@@ -8,6 +8,7 @@ on:
     - cron: "0 23 * * *"        # 11pm   BitFooty
       timezone: "Australia/Melbourne"
   workflow_dispatch:            # adds a manual "Run workflow" button
+concurrency: daily-graphics     # one run at a time
 permissions:
   contents: write
 jobs:
@@ -23,14 +24,32 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: python daily.py
         env:
-          SPORT: ${{ github.event.schedule == '0 8 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
+          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
       - name: Save graphics to the repo
         if: always()
         run: |
           git config user.name "daily-graphics"
           git config user.email "actions@users.noreply.github.com"
-          if [ -d graphics ]; then git add graphics posted.json; fi
+          if [ -d graphics ]; then git add graphics posted.json stories.json; fi
           git diff --cached --quiet || (git commit -m "Daily graphics" && git push)
+      - name: Post new graphics to Instagram
+        if: always()
+        run: python3 post_story.py
+        env:
+          AUTO: "1"
+          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Record what was posted
+        if: always()
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -f stories.json ]; then git add stories.json; fi
+          git diff --cached --quiet && exit 0
+          git commit -m "Story posted"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
       - name: Keep screenshots if something broke
         if: failure()
         uses: actions/upload-artifact@v4
