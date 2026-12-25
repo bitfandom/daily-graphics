@@ -61,16 +61,30 @@ def earlier_tabs(label):
     return [f"{d.day} {d:%b}" for d in days]
 
 
-def latest_results(page):
+def wait_for_results(page, seconds):
+    """Re-read the page each second until every table is full, or time runs out."""
     data = parse(page.inner_text("body"))
+    for _ in range(seconds):
+        if complete(data):
+            break
+        page.wait_for_timeout(1000)
+        data = parse(page.inner_text("body"))
+    return data
+
+
+def latest_results(page):
+    # The date / round tabs only appear once the site's data has arrived
+    tabs = re.compile(r"^\s*(\d{1,2} [A-Z][a-z]{2}|MW\d+|R\d+|GF)\s*$")
+    page.get_by_text(tabs).first.wait_for(timeout=60000)
+    data = wait_for_results(page, 20)
     for label in earlier_tabs(data["date"]):
         if complete(data):
             break
         tab = page.get_by_text(label, exact=True)
         if tab.count():
             tab.first.click()
-            page.wait_for_timeout(4000)
-            data = parse(page.inner_text("body"))
+            page.wait_for_timeout(2000)
+            data = wait_for_results(page, 15)
     return data
 
 
