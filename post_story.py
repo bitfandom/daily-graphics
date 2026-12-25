@@ -7,13 +7,30 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 API = os.environ.get("IG_API", "https://graph.facebook.com")
 
 
 def commit():
     return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+
+
+# Post only if a game was played this recently, so off-seasons are skipped
+MAX_DAYS_OLD = 3
+
+
+def today():
+    return datetime.now(ZoneInfo("Australia/Melbourne")).date()
+
+
+def recent_games(image):
+    note = image.with_suffix(".played")
+    if not note.exists() or not note.read_text():
+        return False
+    return 0 <= (today() - date.fromisoformat(note.read_text())).days <= MAX_DAYS_OLD
 
 
 def call(path, token, data=None, params=None):
@@ -45,8 +62,9 @@ def post(sport):
         sys.exit(f"No graphic found for {sport}")
     image = images[-1].as_posix()
     marker = images[-1].with_suffix(".id")
-    history = read("stories.json")
-    done = history.setdefault(sport, [])
+    if not recent_games(images[-1]):
+        print(f"{sport}: no games in the last {MAX_DAYS_OLD} days, not posting")
+        return
     if not marker.exists() or marker.read_text() in done:
         print(f"{sport}: nothing new to post")
         return
