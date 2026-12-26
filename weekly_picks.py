@@ -66,6 +66,7 @@ def money(value):
 
 def pick_cards(players, used, mention):
     """Buys and sells, dearest first, with at least one player above STAR_PRICE."""
+    USED_LINES.clear()
     for side in ("sell", "buy"):
         taken = set(used)
         star = pick(players, side, taken, mention, star=True)
@@ -88,7 +89,7 @@ def caption(buys, sells):
     for action, c in make_cards.running_order(buys, sells):
         mark = "\u2705" if action == "buy" else "\U0001F4B0"
         blocks.append(f"{action.upper()}: {c['name']} {mark}\n{c['caption']}")
-    blocks.append("Who are you backing? Play free at BitFandom.com\nIn-game prices only, no real-money betting.")
+    blocks.append("Who are you backing? Play free at BitFandom.com\nIn-game prices only, no real money required.")
     return "\n\n".join(blocks)
 
 
@@ -122,8 +123,31 @@ def season_players(players, summaries, season, today):
         out.append({"id": info["id"], "name": info["name"], "price": float(info["current_value"]),
                     "own": float(info["ownership_pct"] or 0), "avg": float(s["season_avg"]),
                     "chg": float(s["pct_change"] or 0), "scores": [float(g["p"]) for g in games],
-                    "today": float(games[0]["p"]) if games[0]["d"] == latest and not resting_season else None})
+                    "today": float(games[0]["p"]) if games[0]["d"] == latest and not resting_season else None,
+                    "day": games[0]["d"]})
     return out
+
+
+def add_hoops_games(players, rows, matches):
+    """Who each BitHoops player faced last time out, from the site's fixtures."""
+    team_of = {r["id"]: r.get("team_id") for r in rows}
+    names = {r["team_id"]: r["teams"]["name"] for r in rows if r.get("team_id") and (r.get("teams") or {}).get("name")}
+    for p in players:
+        team = team_of.get(p["id"])
+        for m in matches:
+            sides = (m.get("home_team_id"), m.get("away_team_id"))
+            if team and m.get("match_date") == p.get("day") and team in sides:
+                p["game"] = last_game(p["scores"][0], names.get(sides[1 - sides.index(team)]), team == sides[0], "the ")
+                break
+
+
+def last_game(score, opponent, at_home, the=""):
+    """One sentence about the most recent game."""
+    if not opponent:
+        return None
+    venue = ("at home to " if at_home else "away at ") + the + opponent
+    return random.choice([f"Last time out, {venue}, he put up a game worth {money(score)}.",
+                          f"His latest outing, {venue}, was worth {money(score)}."])
 
 
 def build_footy(players, data, changes):
@@ -148,6 +172,16 @@ def footy_season(players, data, changes, season):
         if year == season:
             games.setdefault(data["players"][who], {})[rnd] = float(score)
     team_of = dict(zip(data["players"], data["playerTeams"]))
+    names = {team_of[i["id"]]: i["teams"]["name"] for i in players
+             if i["id"] in team_of and (i.get("teams") or {}).get("name")}
+
+    def game_line(who, mine):
+        team, rnd = team_of.get(who), max(mine)
+        for year, played, home, away in data["matches"]:
+            sides = (data["teams"][home], data["teams"][away])
+            if year == season and played == rnd and team in sides:
+                return last_game(mine[rnd], names.get(sides[1 - sides.index(team)]), team == sides[0])
+
     out, missing = [], 0
     for info in players:
         mine = games.get(info["id"], {})
@@ -164,7 +198,7 @@ def footy_season(players, data, changes, season):
         out.append({"id": info["id"], "name": info["name"], "price": price,
                     "own": float(info["ownership_pct"] or 0), "avg": mean(counted), "chg": chg,
                     "scores": [mine[r] for r in sorted(mine, reverse=True)],
-                    "today": mine.get(rounds[0])})
+                    "today": mine.get(rounds[0]), "game": game_line(info["id"], mine)})
     if missing > 0.05 * (missing + len(out)):
         raise SystemExit(f"Could not read the price change for {missing} players from the Market table, "
                          "so nothing was made. Send me this message.")
@@ -231,9 +265,24 @@ def build_futbol(table, lines, weights):
     return out
 
 
+def futbol_game(line, lines):
+    """'He had 1 goal and 2 key passes against Chelsea last time out.'"""
+    rivals = {x["club"] for x in lines if x.get("game_id") == line.get("game_id")} - {line["club"]}
+    if len(rivals) != 1:
+        return None
+    stats = line["stats"]
+    wanted = [("goals", "goal", "goals"), ("assists", "assist", "assists"), ("saves", "save", "saves"),
+              ("shotsOnTarget", "shot on target", "shots on target"), ("keyPasses", "key pass", "key passes"),
+              ("tacklesWon", "tackle won", "tackles won")]
+    did = [f"{stats[k]:g} {one if stats[k] == 1 else many}" for k, one, many in wanted if stats.get(k)][:2]
+    if not did:
+        did = [f"{stats['minutes']:g} minutes"]
+    return f"He logged {' and '.join(did)} against {rivals.pop()} last time out."
+
+
 def futbol_since(table, lines, weights, season_start):
     kinds = {"ATTACKER": "attacker", "MIDFIELDER": "midfielder", "DEFENDER": "defender", "GK": "goalkeeper"}
-    games, club_days, club_of, ids = {}, {}, {}, {}
+    games, club_days, club_of, ids, latest_line = {}, {}, {}, {}, {}
     for x in sorted(lines, key=lambda x: x["game_date"]):
         if x["game_date"] < season_start:
             continue
@@ -242,6 +291,7 @@ def futbol_since(table, lines, weights, season_start):
             kind = weights.get(kinds.get(x["position"], "outfield"), weights["outfield"])
             games.setdefault(x["name"], {})[x["game_date"]] = match_score(x["stats"], kind)
             club_of[x["name"]], ids[x["name"]] = x["club"], x["player_id"]
+            latest_line[x["name"]] = x               # lines are in date order
     out, computed = [], 0
     for (name, _), row in table.items():
         mine = games.get(name, {})
@@ -257,7 +307,7 @@ def futbol_since(table, lines, weights, season_start):
         out.append({"id": ids[name], "name": name, "price": price, "avg": average, "chg": chg,
                     "own": number(row.get("OWN%")) or 0.0,
                     "scores": [mine[d] for d in sorted(mine, reverse=True)],
-                    "today": mine.get(recent[0])})
+                    "today": mine.get(recent[0]), "game": futbol_game(latest_line[name], lines)})
     if computed:
         print(f"Note: no SZN AVG on the Market table for {computed} players, so it was worked out from match stats")
     return out
@@ -363,35 +413,80 @@ def candidates(players, kind, gap):
     return sorted(found, key=lambda p: p["price"] - p["avg"], reverse=True)
 
 
+USED_LINES = set()                     # so one caption doesn't repeat a sentence pattern
+
+
+def fresh(options):
+    """A wording not yet used in this caption."""
+    left = [o for o in options if o not in USED_LINES] or options
+    chosen = random.choice(left)
+    USED_LINES.add(chosen)
+    return chosen
+
+
+def surname(name):
+    parts = [w for w in name.split() if w.rstrip(".").lower() not in ("jr", "sr", "ii", "iii", "iv")]
+    return " ".join(parts[1:] or parts)
+
+
 def describe(kind, p, mention_owners):
-    """(rule name, words on the slide, caption sentence, whether ownership was used).
+    """(rule name, words on the slide, caption sentences, whether ownership was used).
 
     Fun names and facts only: nothing here tells anyone what to do.
     """
-    price, avg, move = money(p["price"]), money(p["avg"]), f"{abs(p['chg']):.1f}%"
+    used_owners = False
     if kind == "dip":
         title = random.choice(["Big Stumble", "Bargain Bin", "Sudden Slide"])
-        return (title, f"{title}, down {move}",
-                f"{title}: his price fell {move} last time out, so he might be worth a second look.", False)
-    if kind == "value":
+        reason = f"{title}, down {abs(p['chg']):.1f}% last game"
+        lines = [
+            "{last} is currently valued at {price} after a {move} slide last time out. Could be a second-chance window.",
+            "A {move} drop has {last} sitting at {price} right now. One to keep on the radar.",
+            "The market wasn't kind to {last}, who's down {move} and currently valued at {price}. Overreaction or not?",
+        ]
+    elif kind == "value":
         if mention_owners and p["own"] < LOW_OWNED:
-            return ("Hidden Gem", "Hidden gem in good form",
-                    f"Hidden gem: few own him, he's up {move} and still under his {avg} season average.", True)
-        title = random.choice(["Sleeping Giant", "Slow Burner", "Bounce Back"])
-        under = f"{(1 - p['price'] / p['avg']) * 100:.0f}%"
-        return (title, f"{title}, {under} under average",
-                f"{title}: he's {price} against a {avg} season average, and his last move was up {move}.", False)
-    above = f"{(p['price'] / p['avg'] - 1) * 100:.0f}%"
-    if mention_owners and p["own"] >= HIGH_OWNED:
-        title = "Crowd Favourite"
-        return (title, f"{title}, {above} above average",
-                f"{title}: {p['own']:.1f}% of portfolios hold him, and he's {above} above his {avg} season average.",
-                True)
-    title = random.choice(["Riding High", "Hot Streak", "Flying High"] if p["chg"] > 0 else
-                          ["Cooling Off", "Premium Tag", "Lofty Price"])
-    return (title, f"{title}, {above} above average",
-            f"{title}: at {price} he's {above} above his {avg} season average, which might be worth weighing up.",
-            False)
+            title, reason, used_owners = "Hidden Gem", "Hidden gem in good form", True
+            lines = ["Not many have clocked {last} yet. He's currently valued at {price}, still under his {avg} "
+                     "season average, and just rose {move}."]
+        else:
+            title = random.choice(["Sleeping Giant", "Slow Burner", "Bounce Back"])
+            reason = f"{title}, {(1 - p['price'] / p['avg']) * 100:.0f}% under season average"
+            lines = [
+                "Currently valued at {price}, {last} is still under his {avg} season average, "
+                "and his last move was up {move}.",
+                "{last} is valued at {price} right now, under a season average of {avg}, after ticking up {move}.",
+                "There are signs of life from {last}: up {move} to {price}, with a season average of {avg}.",
+            ]
+    else:
+        above = f"{(p['price'] / p['avg'] - 1) * 100:.0f}%"
+        reason_end = f"{above} above season average"
+        if mention_owners and p["own"] >= HIGH_OWNED:
+            title, used_owners = "Crowd Favourite", True
+            lines = ["{own} of portfolios hold {last}, who is currently valued at {price}, "
+                     "{above} above his {avg} season average."]
+        elif p["chg"] > 0:
+            title = random.choice(["Riding High", "Hot Streak", "Flying High"])
+            lines = [
+                "Currently valued at {price}, {last} is sitting {above} above his {avg} season average. Is this the peak?",
+                "The glow-up is real: {last} is up {move} to {price}, {above} over his {avg} season average.",
+                "{last} is on a heater and now valued at {price}, well clear of his {avg} season average. "
+                "Worth a think.",
+            ]
+        else:
+            title = random.choice(["Cooling Off", "Premium Tag", "Lofty Price"])
+            lines = [
+                "{last} is currently valued at {price}, which is still {above} above his {avg} season average.",
+                "At a current value of {price}, {last} sits {above} higher than his {avg} season average.",
+                "The price on {last} hasn't come back to earth: {price} now, with a season average of {avg}.",
+            ]
+        reason = f"{title}, {reason_end}"
+    values = dict(last=surname(p["name"]), price=money(p["price"]), avg=money(p["avg"]),
+                  move=f"{abs(p['chg']):.1f}%", own=f"{p.get('own', 0):.1f}%",
+                  above=f"{(p['price'] / p['avg'] - 1) * 100:.0f}%")
+    text = f"{title}: " + fresh(lines).format(**values)
+    if p.get("game"):
+        text += " " + p["game"]
+    return title, reason, text, used_owners
 
 
 def pick(players, action, used, mention_owners=False, count=3, star=False):
@@ -503,6 +598,8 @@ def main():
         if checking and not in_season(site, today, [m.get("match_date") for m in matches]):
             return False
         players = build_players(rows, summaries, today)
+        add_hoops_games(players, rows, matches)
+        print(f"Found the last opponent for {sum(bool(p.get('game')) for p in players)} of {len(players)} players")
         label = f"{shown:%b} {shown.day}"
     if not players:
         raise SystemExit("No players are eligible, so nothing was made")
