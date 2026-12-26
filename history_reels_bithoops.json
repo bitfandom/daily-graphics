@@ -6,5 +6,13 @@
     "name": "Aaron Nesmith",
     "verdict": "SELL",
     "intro": "high5"
+  },
+  {
+    "at": "2026-12-27",
+    "slot": "am",
+    "id": "70ca4c6f-d0af-43a4-8fc8-94d08dc44659",
+    "name": "Giannis Antetokounmpo",
+    "verdict": "HOLD",
+    "intro": "drop3"
   }
 ]
