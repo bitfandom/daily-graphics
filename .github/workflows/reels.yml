@@ -1,23 +1,38 @@
 name: Daily Reels
 on:
   schedule:                     # Melbourne times
-    - cron: "0 5 * * *"         # 5am  BitHoops
+    - cron: "0 5 * * *"         # 5am   BitHoops
       timezone: "Australia/Melbourne"
-    - cron: "0 20 * * *"        # 8pm  BitHoops
+    - cron: "0 20 * * *"        # 8pm   BitHoops
       timezone: "Australia/Melbourne"
+    - cron: "0 12 * * *"        # 12pm  BitFooty (does nothing outside the season)
+      timezone: "Australia/Melbourne"
+    - cron: "0 16 * * *"        # 4pm   BitFooty
+      timezone: "Australia/Melbourne"
+    # BitFutbol isn't live yet. To switch it on, remove the # from these four lines
+    # - cron: "0 15 * * *"      # 3pm   BitFutbol
+    #   timezone: "Australia/Melbourne"
+    # - cron: "0 21 * * *"      # 9pm   BitFutbol
+    #   timezone: "Australia/Melbourne"
   workflow_dispatch:
     inputs:
+      sport:
+        type: choice
+        options: [bithoops, bitfooty, bitfutbol]
+        required: true
       preview:
         description: "Preview only (never posts)"
         type: boolean
         default: true
 permissions:
   contents: write
-concurrency: daily-reels        # one run at a time
+env:
+  SPORT: ${{ inputs.sport || ((github.event.schedule == '0 12 * * *' || github.event.schedule == '0 16 * * *') && 'bitfooty') || ((github.event.schedule == '0 15 * * *' || github.event.schedule == '0 21 * * *') && 'bitfutbol') || 'bithoops' }}
 jobs:
   reel:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency: reels-${{ inputs.sport || github.event.schedule }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +69,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: "bithoops_reels.png"
+          path: "bit*_reels.png"
           if-no-files-found: ignore
       - name: Keep a copy to watch
         if: steps.build.outputs.ready == 'true'
@@ -72,11 +87,11 @@ jobs:
           cp reel_out/reel.mp4 reel_out/cover.jpg "$work"
           url="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
           cd "$work"
-          git init -q -b media
+          git init -q -b "media-$SPORT"
           git config user.name "daily-graphics"
           git config user.email "actions@users.noreply.github.com"
           git add . && git commit -qm "Reel files"
-          git push -qf "$url" media
+          git push -qf "$url" "media-$SPORT"
           echo "base=https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Post the Reel
         if: steps.build.outputs.post == 'true'
@@ -88,10 +103,11 @@ jobs:
       - name: Record what was posted
         if: always() && steps.build.outputs.post == 'true'
         run: |
-          [ -f history_reels_bithoops.json ] || exit 0
+          file="history_reels_$SPORT.json"
+          [ -f "$file" ] || exit 0
           git config user.name "daily-graphics"
           git config user.email "actions@users.noreply.github.com"
-          git add history_reels_bithoops.json
+          git add "$file"
           git diff --cached --quiet && exit 0
           git commit -m "Reel posted"
           for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
