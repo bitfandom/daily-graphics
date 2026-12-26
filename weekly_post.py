@@ -153,11 +153,14 @@ def publish(site):
     # Record first: if the connection drops mid-publish, skip rather than double post
     record = state()
     record.setdefault(site, []).append(this_week())
+    before = record.get("first")          # so the next post leads with the other side
+    record["first"] = "buy" if "_slide1_buy" in slides(site)[0].name else "sell"
     STATE.write_text(json.dumps(record, indent=2))
     try:
         post_story.call(f"{user}/media_publish", token, data={"creation_id": carousel})
     except SystemExit:
         record[site].pop()                 # Instagram rejected it, so allow a retry
+        record["first"] = before
         STATE.write_text(json.dumps(record, indent=2))
         raise
     print(f"{site}: carousel posted")
