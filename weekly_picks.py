@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 from datetime import date, datetime, timedelta
-from statistics import mean, pstdev
+from statistics import mean
 from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
@@ -25,18 +25,15 @@ REST_WEEKS = 2                         # weeks a featured player sits out
 HISTORY = {"bithoops": Path("history.json"), "bitfooty": Path("history_bitfooty.json"),
            "bitfutbol": Path("history_bitfutbol.json")}
 
-# Price and average cut-offs used by the rules. AFL scores sit in a narrower band.
-LIMITS = {
-    "bithoops": dict(bargain_avg=15, budget_price=5, budget_avg=10, under_price=20, under_avg=25,
-                     star=20, freefall=40, freefall_avg=15, gem=15, steady=15, over_price=15, over_avg=10,
-                     trap_avg=5, rich_price=25, rich_avg=20, spike=40),
-    "bitfooty": dict(bargain_avg=13, budget_price=7, budget_avg=10, under_price=18, under_avg=17,
-                     star=17, freefall=15, freefall_avg=13, gem=13, steady=13, over_price=15, over_avg=12,
-                     trap_avg=9, rich_price=20, rich_avg=18, spike=15),
-    "bitfutbol": dict(bargain_avg=11, budget_price=6, budget_avg=8, under_price=18, under_avg=15,
-                      star=14, freefall=25, freefall_avg=10, gem=11, steady=11, over_price=12, over_avg=9,
-                      trap_avg=7, rich_price=18, rich_avg=15, spike=40),
-}
+# The selection rules: where the price sits against the season average, and the last move
+SITES = ("bithoops", "bitfooty", "bitfutbol")
+GAP = 0.15                             # "well" above or under the season average (15%)
+DIP = 15.0                             # a big fall in the last move (%)
+RISE = 0.1                             # a cheap player must also have risen more than this (%)
+TOP_CHOICES = 8                        # pick at random from this many of the strongest
+STAR_PRICE = 15.0                      # the first card must be a player valued above this
+OWNERSHIP_CHANCE = 0.25                # how often a carousel mentions ownership, once at most
+LOW_OWNED, HIGH_OWNED = 5.0, 15.0      # % of portfolios
 # Not live yet: slides can be previewed, but nothing is posted before this date
 LAUNCH = {"bitfooty": date(2027, 3, 1), "bitfutbol": date(2027, 8, 1)}
 # (first month, last month) of each season. Posting opens on the 1st of the first month
@@ -59,141 +56,38 @@ def in_season(site, today, game_days):
     if not any(opened <= d < today for d in days):
         return today.month == first                     # opening month, before the first game
     return any(today <= d <= today + timedelta(days=21) for d in days)
-L = dict(LIMITS["bithoops"])          # the limits for the sport being run
 IDLE_TEAM_MATCHES = 3                 # AFL: must have played one of his team's last 3
 AFL_FINALS = {25: "Wildcard", 26: "Finals 1", 27: "Semi Finals", 28: "Semi Finals",
               29: "Prelim Finals", 30: "Grand Final"}
 
-TOP = max
-LOW = min
+def money(value):
+    return f"-${abs(value):.2f}" if value < 0 else f"${value:.2f}"
 
 
-def rule(action, group, name, reason, where, score, best=TOP):
-    return dict(action=action, group=group, name=name, reason=reason,
-                where=where, score=score, best=best)
-
-
-def avg_last(p, n):
-    return mean(p["scores"][:n]) if len(p["scores"]) >= n else None
-
-
-def spread(p):
-    return pstdev(p["scores"][:10]) if len(p["scores"]) >= 10 else None
-
-
-premium = lambda p: p["price"] - p["avg"]
-over = lambda p: p["price"] > p["avg"]
-B, S = "buy", "sell"
-
-RULES = [
-    rule(B, "value", "The Bargain", "Elite output, bargain price", lambda p: p["price"] < 10 and p["avg"] > L["bargain_avg"], lambda p: p["avg"]),
-    rule(B, "value", "The Budget Buy", "Cheap and still scoring", lambda p: p["price"] < L["budget_price"] and p["avg"] > L["budget_avg"], lambda p: p["avg"]),
-    rule(B, "value", "The Undervalued Star", "Star numbers, lower price", lambda p: p["price"] < L["under_price"] and p["avg"] > L["under_avg"], lambda p: p["avg"]),
-    rule(B, "value", "Best Bang for Buck", "Great output for price", lambda p: p["price"] >= 5, lambda p: p["avg"] / p["price"]),
-    rule(B, "value", "The Discount", "Trading well below average", lambda p: p["avg"] > p["price"], lambda p: p["avg"] - p["price"]),
-    rule(B, "value", "The Half-Price Hero", "Half price, full output", lambda p: p["price"] < 0.5 * p["avg"], lambda p: p["avg"]),
-    rule(B, "value", "The Affordable Elite", "Elite scorer under $15", lambda p: p["price"] < 15, lambda p: p["avg"]),
-    rule(B, "price", "Buy the Dip", "Big dip, buy now", lambda p: p["price"] > 10 and p["chg"] < 0, lambda p: p["chg"], LOW),
-    rule(B, "price", "The Fallen Star", "Star price has fallen", lambda p: p["avg"] > L["star"] and p["chg"] < 0, lambda p: p["chg"], LOW),
-    rule(B, "price", "The Hot Hand", "Price is surging", lambda p: p["price"] > 10 and p["chg"] > 0, lambda p: p["chg"]),
-    rule(B, "price", "The Breakout", "Cheap and breaking out", lambda p: p["price"] < 10 and p["chg"] > 0, lambda p: p["chg"]),
-    rule(B, "price", "The Freefall", "Oversold after big fall", lambda p: p["chg"] < -L["freefall"] and p["avg"] > L["freefall_avg"], lambda p: p["chg"], LOW),
-    rule(B, "ownership", "The Hidden Gem", "Barely owned, scoring well", lambda p: p["own"] < 5 and p["avg"] > L["gem"], lambda p: p["avg"]),
-    rule(B, "ownership", "The Secret Weapon", "Nobody owns him yet", lambda p: p["own"] == 0, lambda p: p["avg"]),
-    rule(B, "ownership", "The Crowd Favourite", "Popular pick with owners", lambda p: p["own"] > 0, lambda p: p["own"]),
-    rule(B, "ownership", "The Unpopular Star", "Star few people own", lambda p: p["avg"] > L["star"], lambda p: p["own"], LOW),
-    rule(B, "form", "The MVP", "Big score last game", lambda p: p["today"] is not None, lambda p: p["today"]),
-    rule(B, "form", "The Discount MVP", "Huge night, small price", lambda p: p["today"] is not None and p["price"] < 15, lambda p: p["today"]),
-    rule(B, "form", "The In-Form Player", "Hot over five games", lambda p: avg_last(p, 5) is not None, lambda p: avg_last(p, 5)),
-    rule(B, "form", "The Consistent Performer", "Delivers every single game", lambda p: spread(p) is not None and p["avg"] > L["steady"], spread, LOW),
-    rule(B, "form", "The Breakout Performance", "Smashed his season average", lambda p: p["avg"] > 0 and p["scores"][0] > p["avg"], lambda p: (p["scores"][0] - p["avg"]) / p["avg"]),
-
-    rule(S, "value", "The Overpriced Player", "Price well above output", lambda p: p["price"] > L["over_price"] and p["avg"] < L["over_avg"], premium),
-    rule(S, "value", "The Budget Trap", "Looks cheap, isn't", lambda p: p["price"] > 10 and p["avg"] < L["trap_avg"], premium),
-    rule(S, "value", "The Overvalued Star", "Star price, modest output", lambda p: p["price"] > L["rich_price"] and p["avg"] < L["rich_avg"], premium),
-    rule(S, "value", "Worst Bang for Buck", "Poor return on price", lambda p: p["price"] >= 5 and over(p), lambda p: p["avg"] / p["price"], LOW),
-    rule(S, "value", "The Premium", "Paying a big premium", over, premium),
-    rule(S, "value", "The Double-Price Trap", "Double what he's averaging", lambda p: p["price"] >= 5 and p["price"] > 2 * p["avg"], premium),
-    rule(S, "value", "The Expensive Underperformer", "Expensive and underdelivering", lambda p: p["price"] > 15 and over(p), lambda p: p["avg"], LOW),
-    rule(S, "price", "Sell the Rally", "Sell into the rally", lambda p: p["price"] > 10 and over(p) and p["chg"] > 0, lambda p: p["chg"]),
-    rule(S, "price", "The Overheated Star", "Star running too hot", lambda p: p["avg"] > L["star"] and over(p) and p["chg"] > 0, lambda p: p["chg"]),
-    rule(S, "price", "The Fading Hot Hand", "Momentum is fading fast", lambda p: p["price"] > 10 and over(p) and p["chg"] < 0, lambda p: p["chg"], LOW),
-    rule(S, "price", "The Failed Breakout", "Breakout has stalled", lambda p: p["price"] < 10 and over(p) and p["chg"] < 0, lambda p: p["chg"], LOW),
-    rule(S, "price", "The Price Spike", "Spiked too far, fast", lambda p: p["chg"] > L["spike"] and over(p), lambda p: p["chg"]),
-    rule(S, "ownership", "The Overcrowded Trade", "Crowded and overpriced", lambda p: p["own"] > 5 and over(p), premium),
-    rule(S, "ownership", "The Consensus Trap", "Popular but overpriced", lambda p: p["own"] > 0 and over(p), lambda p: p["own"]),
-    rule(S, "ownership", "The Falling Favourite", "Favourite on the slide", lambda p: p["own"] > 0 and p["chg"] < 0 and over(p), lambda p: p["own"]),
-    rule(S, "ownership", "The Overhyped Star", "Hype exceeds the output", lambda p: p["own"] > 0 and p["avg"] > L["star"] and over(p), lambda p: p["own"]),
-    rule(S, "form", "The Disappointment", "Flopped last time out", lambda p: p["today"] is not None and over(p), lambda p: p["today"], LOW),
-    rule(S, "form", "The Expensive Flop", "Big price, big flop", lambda p: p["today"] is not None and p["price"] > 15 and over(p), lambda p: p["today"], LOW),
-    rule(S, "form", "The Out-of-Form Player", "Cold over five games", lambda p: avg_last(p, 5) is not None and over(p), lambda p: avg_last(p, 5), LOW),
-    rule(S, "form", "The Unreliable Performer", "Too up and down", lambda p: spread(p) is not None and p["avg"] > L["steady"] and over(p), spread),
-    rule(S, "form", "The Performance Drop", "Well below usual level", lambda p: p["avg"] > 0 and over(p) and p["scores"][0] < p["avg"], lambda p: (p["avg"] - p["scores"][0]) / p["avg"]),
-]
-
-
-# One sentence per rule for the caption
-WHY = {
-    "The Bargain": "He averages {avg} but costs only {price}, so you're getting big output on the cheap.",
-    "The Budget Buy": "A {avg} average for just {price} frees up cash for your stars.",
-    "The Undervalued Star": "He's putting up a {avg} average and still sits at only {price}.",
-    "Best Bang for Buck": "A {avg} average at {price} is serious return for your money.",
-    "The Discount": "His price of {price} is well under his {avg} average.",
-    "The Half-Price Hero": "He's going for less than half of his {avg} average.",
-    "The Affordable Elite": "A {avg} average for under $15 is hard to pass up.",
-    "Buy the Dip": "His price just dropped {chg}, which could be your window to get in.",
-    "The Fallen Star": "He averages {avg} but has fallen {chg}, so back the class to bounce.",
-    "The Hot Hand": "His price is up {chg} and you can still jump on at {price}.",
-    "The Breakout": "Up {chg} and still under $10, he could be the next big riser.",
-    "The Freefall": "Down {chg} despite a {avg} average, which looks like an overreaction.",
-    "The Hidden Gem": "Only {own} own him, even though he averages {avg}.",
-    "The Secret Weapon": "Nobody owns him yet, and he averages {avg}.",
-    "The Crowd Favourite": "He's in {own} of portfolios, so plenty of people are backing him.",
-    "The Unpopular Star": "A {avg} average with only {own} ownership is your chance to stand out.",
-    "The MVP": "He scored {today} last game day and has all the momentum.",
-    "The Discount MVP": "He scored {today} last game day and is still under $15.",
-    "The In-Form Player": "He's averaging {last5} over his last five games.",
-    "The Consistent Performer": "He averages {avg} and rarely has a shocker.",
-    "The Breakout Performance": "His last score of {last} blew past his {avg} average.",
-    "The Overpriced Player": "You're paying {price} for a player averaging only {avg}.",
-    "The Budget Trap": "At {price} with a {avg} average, he's not the value he looks.",
-    "The Overvalued Star": "A {price} price tag is steep for a {avg} average.",
-    "Worst Bang for Buck": "A {avg} average is a thin return on {price}.",
-    "The Premium": "His {price} price sits well above his {avg} average.",
-    "The Double-Price Trap": "He costs more than double his {avg} average.",
-    "The Expensive Underperformer": "He's priced at {price} while averaging just {avg}.",
-    "Sell the Rally": "Up {chg} and now above his {avg} average, so lock in the gains.",
-    "The Overheated Star": "A {chg} jump has pushed him past his {avg} average.",
-    "The Fading Hot Hand": "He's dropped {chg} and is still priced above his {avg} average.",
-    "The Failed Breakout": "He's slipped {chg} and may have further to fall.",
-    "The Price Spike": "A {chg} spike looks too hot to last.",
-    "The Overcrowded Trade": "{own} own him at {price}, well above his {avg} average.",
-    "The Consensus Trap": "Plenty own him, but {price} is more than his {avg} average.",
-    "The Falling Favourite": "Down {chg} and still above his {avg} average, so beat the rush.",
-    "The Overhyped Star": "{own} are holding him at a price above his {avg} average.",
-    "The Disappointment": "He managed only {today} last game day while priced at {price}.",
-    "The Expensive Flop": "A score of {today} doesn't justify a {price} price.",
-    "The Out-of-Form Player": "He's averaging just {last5} over his last five games.",
-    "The Unreliable Performer": "His scores swing wildly, which is risky at {price}.",
-    "The Performance Drop": "His last score of {last} was well below his {avg} average.",
-}
-
-
-def sentence(rule_name, p):
-    money = lambda v: f"-${abs(v):.2f}" if v < 0 else f"${v:.2f}"
-    recent = p["scores"][:5]
-    return WHY[rule_name].format(
-        price=money(p["price"]), avg=money(p["avg"]), chg=f"{abs(p['chg']):.1f}%",
-        own=f"{p['own']:.1f}%", last=money(p["scores"][0]), last5=money(mean(recent)),
-        today=money(p["today"]) if p["today"] is not None else "")
+def pick_cards(players, used, mention):
+    """Buys and sells, dearest first, with at least one player above STAR_PRICE."""
+    for side in ("sell", "buy"):
+        taken = set(used)
+        star = pick(players, side, taken, mention, star=True)
+        if star is None:
+            continue
+        other = "buy" if side == "sell" else "sell"
+        said = any(c["rule"] in ("Hidden Gem", "Crowd Favourite") for c in star)
+        rest = pick(players, other, taken, mention and not said)
+        buys, sells = (star, rest) if side == "buy" else (rest, star)
+        for cards in (buys, sells):
+            cards.sort(key=make_cards.value, reverse=True)
+        used.update(taken)
+        return buys, sells
+    raise SystemExit(f"No player above ${STAR_PRICE:.0f} fits the rules, so nothing was made")
 
 
 def caption(buys, sells):
     """One caption for the whole carousel, in slide order."""
     blocks = []
-    for buy, sell in zip(buys, sells):
-        blocks.append(f"BUY: {buy['name']} \u2705\n{buy['caption']}")
-        blocks.append(f"SELL: {sell['name']} \U0001F4B0\n{sell['caption']}")
+    for action, c in make_cards.running_order(buys, sells):
+        mark = "\u2705" if action == "buy" else "\U0001F4B0"
+        blocks.append(f"{action.upper()}: {c['name']} {mark}\n{c['caption']}")
     blocks.append("Who are you backing? Play free at BitFandom.com\nIn-game prices only, no real-money betting.")
     return "\n\n".join(blocks)
 
@@ -456,29 +350,80 @@ def fetch_footy():
     return list(players.values()), data, list(matches.values()), changes
 
 
-def pick(players, action, used, count=3):
-    """Random rules, each from a different group where possible, no player twice."""
-    owned = any(p["own"] > 0 for p in players)          # no owners yet: skip ownership rules
-    rules = [r for r in RULES if r["action"] == action and (owned or r["group"] != "ownership")]
-    random.shuffle(rules)
-    chosen, groups = [], set()
-    for fresh_group_only in (True, False):
-        for r in rules:
-            if len(chosen) == count:
-                return chosen
-            if (fresh_group_only and r["group"] in groups) or any(c["rule"] == r["name"] for c in chosen):
-                continue
-            eligible = [p for p in players if p["id"] not in used and r["where"](p)
-                        and round(p["price"], 2) != BANNED_PRICE]
-            if not eligible:
-                continue
-            winner = r["best"](eligible, key=r["score"])
-            used.add(winner["id"])
-            groups.add(r["group"])
-            chosen.append({"id": winner["id"], "rule": r["name"], "name": winner["name"],
-                           "price": f"${winner['price']:.2f}", "reason": r["reason"], "caption": sentence(r["name"], winner), "chg": winner["chg"]})
-    if len(chosen) < count:
-        raise SystemExit(f"Only {len(chosen)} {action} picks qualify, so nothing was made")
+def candidates(players, kind, gap):
+    """Players who fit a kind of pick, strongest first."""
+    rows = [p for p in players if p["avg"] > 0 and round(p["price"], 2) != BANNED_PRICE]
+    if kind == "dip":          # just fallen hard, and not now expensive
+        found = [p for p in rows if p["chg"] <= -DIP and p["price"] <= p["avg"] * (1 + GAP)]
+        return sorted(found, key=lambda p: p["chg"])
+    if kind == "value":        # well under his average and starting to move up
+        found = [p for p in rows if p["price"] <= p["avg"] * (1 - gap) and p["chg"] > RISE]
+        return sorted(found, key=lambda p: p["avg"] - p["price"], reverse=True)
+    found = [p for p in rows if p["price"] > p["avg"] * (1 + gap)]                 # sell
+    return sorted(found, key=lambda p: p["price"] - p["avg"], reverse=True)
+
+
+def describe(kind, p, mention_owners):
+    """(rule name, words on the slide, caption sentence, whether ownership was used).
+
+    Fun names and facts only: nothing here tells anyone what to do.
+    """
+    price, avg, move = money(p["price"]), money(p["avg"]), f"{abs(p['chg']):.1f}%"
+    if kind == "dip":
+        title = random.choice(["Big Stumble", "Bargain Bin", "Sudden Slide"])
+        return (title, f"{title}, down {move}",
+                f"{title}: his price fell {move} last time out, so he might be worth a second look.", False)
+    if kind == "value":
+        if mention_owners and p["own"] < LOW_OWNED:
+            return ("Hidden Gem", "Hidden gem in good form",
+                    f"Hidden gem: few own him, he's up {move} and still under his {avg} season average.", True)
+        title = random.choice(["Sleeping Giant", "Slow Burner", "Bounce Back"])
+        under = f"{(1 - p['price'] / p['avg']) * 100:.0f}%"
+        return (title, f"{title}, {under} under average",
+                f"{title}: he's {price} against a {avg} season average, and his last move was up {move}.", False)
+    above = f"{(p['price'] / p['avg'] - 1) * 100:.0f}%"
+    if mention_owners and p["own"] >= HIGH_OWNED:
+        title = "Crowd Favourite"
+        return (title, f"{title}, {above} above average",
+                f"{title}: {p['own']:.1f}% of portfolios hold him, and he's {above} above his {avg} season average.",
+                True)
+    title = random.choice(["Riding High", "Hot Streak", "Flying High"] if p["chg"] > 0 else
+                          ["Cooling Off", "Premium Tag", "Lofty Price"])
+    return (title, f"{title}, {above} above average",
+            f"{title}: at {price} he's {above} above his {avg} season average, which might be worth weighing up.",
+            False)
+
+
+def pick(players, action, used, mention_owners=False, count=3, star=False):
+    """Three players for one side. Buys mix fallen prices with cheap risers."""
+    kinds = ["sell"] * count
+    if action == "buy":
+        kinds = ["dip", "value", random.choice(["dip", "value"])]
+        random.shuffle(kinds)
+    chosen = []
+    for kind in kinds:
+        pool = players
+        if star and not chosen:                  # the headline player for the first card
+            pool = [p for p in players if p["price"] > STAR_PRICE]
+        options = []
+        # Use the full gap if possible; in a quiet week, accept a smaller one
+        for gap in (GAP, GAP / 3, 0.0):
+            for wanted in [kind] + [k for k in ("dip", "value") if action == "buy" and k != kind]:
+                options = [p for p in candidates(pool, wanted, gap) if p["id"] not in used]
+                if options:
+                    break
+            if options:
+                break
+        if not options:
+            if pool is not players:
+                return None                      # no expensive player fits this side
+            raise SystemExit(f"Only {len(chosen)} {action} picks qualify, so nothing was made")
+        p = random.choice(options[:TOP_CHOICES])
+        name, reason, text, mentioned = describe(wanted, p, mention_owners)
+        mention_owners = mention_owners and not mentioned
+        used.add(p["id"])
+        chosen.append({"id": p["id"], "rule": name, "name": p["name"], "price": f"${p['price']:.2f}",
+                       "reason": reason, "caption": text, "chg": p["chg"]})
     return chosen
 
 
@@ -531,9 +476,8 @@ def resting(history, week):
 def main():
     """Make the slides. Returns False if the season is over, so nothing was made."""
     site = sys.argv[1] if len(sys.argv) > 1 else "bithoops"
-    if site not in LIMITS:
+    if site not in SITES:
         raise SystemExit("Use: bithoops, bitfooty or bitfutbol")
-    L.update(LIMITS[site])
     today = datetime.now(ZoneInfo("Australia/Melbourne")).date()
     week, shown = post_dates(today)
     checking = bool(os.environ.get("SEASON_CHECK"))      # set by the automatic posting
@@ -546,8 +490,6 @@ def main():
             if checking:
                 return False
             label = "MW1"
-        for name, text in WHY.items():
-            WHY[name] = text.replace("last game day", "last match")
     elif site == "bitfooty":
         rows, data, matches, changes = fetch_footy()
         if checking and not in_season(site, today, [m.get("match_date") for m in matches]):
@@ -556,8 +498,6 @@ def main():
         label, wait = next_round(matches, today)
         if wait is None or wait > 10:
             print("No game in the next 10 days: using the latest prices and form")
-        for name, text in WHY.items():
-            WHY[name] = text.replace("last game day", "last match")
     else:
         rows, summaries, matches = fetch()
         if checking and not in_season(site, today, [m.get("match_date") for m in matches]):
@@ -572,10 +512,10 @@ def main():
     history = json.loads(history_file.read_text()) if history_file.exists() else {}
     used = resting(history, week)
     print(f"{len(used)} players resting from the last {REST_WEEKS} weeks")
-    buys, sells = pick(players, "buy", used), pick(players, "sell", used)
-    for pair in zip(buys, sells):
-        for action, c in zip(("BUY", "SELL"), pair):
-            print(f"{action:4} {c['name']:26} {c['price']:>7}  {c['rule']}: {c['reason']}")
+    mention = any(p["own"] > 0 for p in players) and random.random() < OWNERSHIP_CHANCE
+    buys, sells = pick_cards(players, used, mention)
+    for action, c in make_cards.running_order(buys, sells):
+        print(f"{action.upper():4} {c['name']:26} {c['price']:>7}  {c['reason']}")
     make_cards.make_carousel(site, buys, sells, label)
     # Running again in the same week replaces that week's entry
     history[week.isoformat()] = [c["id"] for c in buys + sells]
