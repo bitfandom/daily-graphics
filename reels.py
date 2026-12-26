@@ -442,9 +442,7 @@ def build_script(p, d, posted):
         a2 = moved + f", and {words(round(p['own']))} percent of traders own him."
         cap2 = (f"{p['own']:.1f}% of traders", "own him")
     else:
-        swings = sum((a > 0) != (b > 0) for a, b in zip(changes[-6:], changes[-5:]))
-        shape = " It's been a bumpy ride." if swings >= 3 else ""
-        a2 = moved + "." + shape
+        a2 = moved + "."
         cap2 = ("Price", f"{'up' if change > 0 else 'down'} {abs(change):.1f}%")
 
     gap = (price / avg - 1) * 100
