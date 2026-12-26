@@ -246,6 +246,23 @@ SIT_ON_TEXT = """(()=>{
 })()"""
 
 
+# screens are hidden until their turn, and hidden text has no width, so show each one while measuring
+FIT_TEXT = """(()=>{
+  const screens=[...document.querySelectorAll('.s')];
+  screens.forEach(x=>x.style.display='block');
+  document.querySelectorAll('.cap>div, #call').forEach(e=>{
+    const limit=780;
+    e.style.whiteSpace='nowrap';
+    const width=()=>{const r=document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width;};
+    let size=parseFloat(getComputedStyle(e).fontSize);
+    const shown=e.style.transform; e.style.transform='none';
+    while(width()>limit && size>40) e.style.fontSize=(size-=2)+'px';
+    e.style.transform=shown;
+  });
+  screens.forEach(x=>x.style.display='');
+})()"""
+
+
 def make(data, video, cover):
     voice = speak(data["lines"], data["name"])
     at, t = timeline({k: len(v) / SR for k, v in voice.items()})
@@ -256,10 +273,8 @@ def make(data, video, cover):
         view.set_content(page(data, t))
         view.evaluate("Promise.all([...document.fonts].map(f=>f.load()))"
                       ".then(()=>Promise.all([...document.images].map(i=>i.decode())))")
-        # shrink any line that is too wide, so headlines never wrap into the picture below
-        view.evaluate("""document.querySelectorAll('.cap>div').forEach(e=>{e.style.whiteSpace='nowrap';
-          let size=parseFloat(getComputedStyle(e).fontSize);
-          while(e.scrollWidth>e.clientWidth && size>40) e.style.fontSize=(size-=4)+'px';});""")
+        # shrink any line that is too wide, so every line stays centred
+        view.evaluate(FIT_TEXT)
         view.evaluate(SIT_ON_TEXT)
         ff = subprocess.Popen(
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
