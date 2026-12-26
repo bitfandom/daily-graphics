@@ -19,7 +19,9 @@ APPROVED = set()                          # add a sport here once its preview so
 TAGS = {"hook": "[excited, faster] "}     # the opening only
 PLAIN = "[confident, faster] "             # every other line shares one direction, so the voice stays the same
 TOP_PITCH = {"bithoops": 145}              # Hz: a take pitched above this sounds like a different voice
-TAG_FOR = {"Stay tuned to hear what our experts would do.": "[excited, upbeat, faster] "}     # kept from sounding eerie
+TAG_FOR = {"Stay tuned to hear what our experts would do.": "[excited, upbeat, faster] ",     # kept from sounding eerie
+           "Trade your favourite athletes for free at bit fandom dot com.": "[excited, faster] "}   # as the opening
+RETAKE = {"Trade your favourite athletes for free at bit fandom dot com.": "take2"}     # record afresh, not an old take
 SAY_AS = {"76ers": "Seventy-Sixers", "76er": "Seventy-Sixer", "Jokic": "Yo-kitch", "Doncic": "Don-chich", "Celtics": "Sell-tics", "Celtic": "Sell-tic",
           "rebounds": "ree-bounds", "rebound": "ree-bound"}
 CACHE = Path("voice_cache")
@@ -111,7 +113,7 @@ def clip(voice, key, sentence, saved, name, top):
 
     script = written(compact(sentence))
     slug = "-".join(re.findall(r"[a-z]+", sentence.lower()))[:50]
-    path = CACHE / voice / f"{slug}-{hashlib.sha1((MODEL + script).encode()).hexdigest()[:8]}.mp3"
+    path = CACHE / voice / f"{slug}-{hashlib.sha1((MODEL + script + RETAKE.get(sentence, "")).encode()).hexdigest()[:8]}.mp3"
     if saved and path.exists():
         print(f"  reused: {sentence}")
         return decode(path.read_bytes())
@@ -122,16 +124,17 @@ def clip(voice, key, sentence, saved, name, top):
         share, numbers_ok, heard = speech_check.score(sentence, audio, SR, name)
         height = pitch(audio)
         high, short = height > top, tail > 0.012
+        slow = len(audio) / SR > 1.2 + 0.07 * len(sentence)             # dragged out, or long pauses
         print(f"  voice check {key}: {share:.0%}{'' if numbers_ok else ', NUMBERS DIFFER'}"
-              f"{', TOO HIGH' if high else ''}{', ENDS ABRUPTLY' if short else ''} "
+              f"{', TOO HIGH' if high else ''}{', TOO SLOW' if slow else ''}{', ENDS ABRUPTLY' if short else ''} "
               f"({height:.0f} Hz, {len(attempt)} characters) | heard: {heard.strip()}")
         if key == "who" or (share >= 0.8 and numbers_ok):
-            if not high and not short:
+            if not high and not short and not slow:
                 if saved:                                                    # only good takes are kept
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(mp3)
                 return audio
-            flaw = (short, max(height - top, 0), tail)
+            flaw = (short, slow, max(height - top, 0), tail)
             if spare is None or flaw < spare[0]:
                 spare = (flaw, audio)
     if spare:
