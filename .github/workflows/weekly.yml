@@ -1,0 +1,104 @@
+name: Weekly carousel
+on:
+  schedule:                     # Melbourne times. The second line for each sport is the retry day
+    - cron: "7 18 * * 1"        # Mon  BitHoops
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 * * 2"       # Tue  BitHoops retry
+      timezone: "Australia/Melbourne"
+    - cron: "7 18 * * 2"        # Tue  BitFutbol
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 * * 3"       # Wed  BitFutbol retry
+      timezone: "Australia/Melbourne"
+    - cron: "7 18 * * 3"        # Wed  BitFooty
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 * * 4"       # Thu  BitFooty retry
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:
+    inputs:
+      sport:
+        type: choice
+        options: [bithoops, bitfooty, bitfutbol]
+        required: true
+      preview:
+        description: "Preview only (never posts)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  SPORT: ${{ inputs.sport || ((github.event.schedule == '7 18 * * 1' || github.event.schedule == '37 18 * * 2') && 'bithoops') || ((github.event.schedule == '7 18 * * 2' || github.event.schedule == '37 18 * * 3') && 'bitfutbol') || 'bitfooty' }}
+  PREVIEW: ${{ inputs.preview && '1' || '' }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: weekly-build
+    outputs:
+      ready: ${{ steps.build.outputs.ready }}
+      sport: ${{ steps.build.outputs.sport }}
+      commit: ${{ steps.save.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow
+      - run: playwright install --with-deps chromium
+      - name: Make the slides
+        id: build
+        run: |
+          echo "sport=$SPORT" >> "$GITHUB_OUTPUT"
+          python weekly_post.py build "$SPORT"
+      - name: Save the slides to the repo
+        id: save
+        if: steps.build.outputs.ready == 'true'
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add weekly
+          for f in history*.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "Weekly slides: $SPORT"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && break; sleep 10; done
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Show the slides on this page
+        if: steps.build.outputs.ready == 'true'
+        run: python weekly_post.py summary "$SPORT"
+      - name: Keep screenshots if something broke
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "bit*.png"
+  publish:
+    needs: build
+    if: needs.build.outputs.ready == 'true' && !inputs.preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: instagram          # add yourself as a reviewer here to approve each post
+    concurrency: weekly-publish-${{ needs.build.outputs.sport }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}      # the latest record of what has been posted
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow
+      - name: Post the carousel
+        run: python weekly_post.py publish "${{ needs.build.outputs.sport }}"
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Record what was posted
+        if: always()
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          [ -f weekly.json ] && git add weekly.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Carousel posted"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
