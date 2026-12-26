@@ -16,9 +16,9 @@ SR = 24000
 MODEL = "eleven_v3"                       # Zane: v3 only, never another ElevenLabs model
 VOICES = {"bithoops": "AIJ0ViCZ83NSXLNIERjD", "bitfutbol": "j9jfwdrw7BRfcR43Qohk"}
 APPROVED = set()                          # add a sport here once its preview sounds right; until then previews only
-TAGS = {"hook": "[excited, faster] ", "nums": "[confident, faster] ", "tell": "[curious, faster] ",
-        "call": "[confident, faster] ", "cta": "[excited, faster] "}
-PLAIN = "[faster] "                        # every other line: the voice reads slowly without it
+TAGS = {"hook": "[excited, faster] "}     # the opening only
+PLAIN = "[confident, faster] "             # every other line shares one direction, so the voice stays the same
+TOP_PITCH = {"bithoops": 145}              # Hz: a take pitched above this sounds like a different voice
 TAG_FOR = {"Stay tuned to hear what our experts would do.": "[excited, upbeat, faster] "}     # kept from sounding eerie
 SAY_AS = {"76ers": "Seventy-Sixers", "76er": "Seventy-Sixer", "Jokic": "Yo-kitch", "Doncic": "Don-chich", "Celtics": "Sell-tics", "Celtic": "Sell-tic",
           "rebounds": "ree-bounds", "rebound": "ree-bound"}
@@ -68,6 +68,16 @@ def ending(mp3):
     return float(np.sqrt(np.mean(samples(mp3)[-int(SR * 0.03):] ** 2)))
 
 
+def pitch(audio):
+    """How high the voice sits, in Hz (the middle value across the line)."""
+    try:
+        import parselmouth
+    except ImportError:
+        return 0.0
+    found = parselmouth.Sound(audio.astype(np.float64), SR).to_pitch(0.01, 60, 450).selected_array["frequency"]
+    return float(np.median(found[found > 0])) if (found > 0).any() else 0.0
+
+
 def decode(mp3):
     """MP3 to samples, keeping the whole tail, with the loudness matched so joins sound even."""
     a = samples(mp3)
@@ -93,7 +103,7 @@ def chunks(text, reuse):
     return out
 
 
-def clip(voice, key, sentence, saved, name):
+def clip(voice, key, sentence, saved, name, top):
     def written(body):
         for word, sound in SAY_AS.items():
             body = re.sub(rf"\b{word}\b", sound, body)
@@ -105,23 +115,27 @@ def clip(voice, key, sentence, saved, name):
     if saved and path.exists():
         print(f"  reused: {sentence}")
         return decode(path.read_bytes())
-    spare = None                                                             # clear, but the end looks clipped
+    spare = None                                                             # clear, but too high or clipped
     for attempt in (script, written(sentence), script):                      # second go spells the numbers out
         mp3 = request(voice, attempt)
         audio, tail = decode(mp3), ending(mp3)
         share, numbers_ok, heard = speech_check.score(sentence, audio, SR, name)
+        height = pitch(audio)
+        high, short = height > top, tail > 0.012
         print(f"  voice check {key}: {share:.0%}{'' if numbers_ok else ', NUMBERS DIFFER'}"
-              f"{', ENDS ABRUPTLY' if tail > 0.012 else ''} ({len(attempt)} characters) | heard: {heard.strip()}")
+              f"{', TOO HIGH' if high else ''}{', ENDS ABRUPTLY' if short else ''} "
+              f"({height:.0f} Hz, {len(attempt)} characters) | heard: {heard.strip()}")
         if key == "who" or (share >= 0.8 and numbers_ok):
-            if tail <= 0.012:
-                if saved:                                                    # only whole takes are kept
+            if not high and not short:
+                if saved:                                                    # only good takes are kept
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(mp3)
                 return audio
-            if spare is None or tail < spare[0]:
-                spare = (tail, audio)
+            flaw = (short, max(height - top, 0), tail)
+            if spare is None or flaw < spare[0]:
+                spare = (flaw, audio)
     if spare:
-        print(f"::warning::This line may end early and was not saved: {sentence}")
+        print(f"::warning::This line may sound different or end early and was not saved: {sentence}")
         return spare[1]
     raise RuntimeError(f"ElevenLabs audio was not clear enough for: {sentence}")
 
@@ -133,7 +147,7 @@ def speak(lines, name, sport, reuse):
     for key, text in lines.items():
         parts = []
         for sentence, saved in chunks(text, reuse):
-            parts += [clip(VOICES[sport], key, sentence, saved, name), gap]
+            parts += [clip(VOICES[sport], key, sentence, saved, name, TOP_PITCH.get(sport, 999)), gap]
         out[key] = np.concatenate(parts[:-1])
         last[key] = sum(len(p) for p in parts[:-2]) / SR
     return out, last
