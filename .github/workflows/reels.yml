@@ -49,6 +49,13 @@ jobs:
         run: python reels.py build
         env:
           PREVIEW: ${{ inputs.preview && '1' || '' }}
+      - name: Keep a screenshot if something broke
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "bithoops_reels.png"
+          if-no-files-found: ignore
       - name: Keep a copy to watch
         if: steps.build.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
