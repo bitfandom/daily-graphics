@@ -47,7 +47,7 @@ INTROS = {
         ("Would you", "still hold?", "Would you keep holding this player?"),
         ("Would you", "back a bounce?", "Would you bet on this player to bounce?"),
         ("Would you", "cut him loose?", "Would you cut this player loose?"),
-        ("Would you", "stay loyal?", "Would you stay loyal to this player?"),
+        None,
         None,
     ],
     "rise": [
