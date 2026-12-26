@@ -16,8 +16,12 @@ SR = 24000
 MODEL = "eleven_v3"                       # Zane: v3 only, never another ElevenLabs model
 VOICES = {"bithoops": "AIJ0ViCZ83NSXLNIERjD", "bitfutbol": "j9jfwdrw7BRfcR43Qohk"}
 APPROVED = set()                          # add a sport here once its preview sounds right; until then previews only
-TAGS = {"hook": "[excited] ", "nums": "[confident] ", "tell": "[curious] ", "call": "[confident] ", "cta": "[excited] "}
-SAY_AS = {"Jokic": "Yo-kitch", "Doncic": "Don-chich"}
+TAGS = {"hook": "[excited, faster] ", "nums": "[confident, faster] ", "tell": "[curious, faster] ",
+        "call": "[confident, faster] ", "cta": "[excited, faster] "}
+PLAIN = "[faster] "                        # every other line: the voice reads slowly without it
+TAG_FOR = {"Stay tuned to hear what our experts would do.": "[excited, upbeat, faster] "}     # kept from sounding eerie
+SAY_AS = {"76ers": "Seventy-Sixers", "76er": "Seventy-Sixer", "Jokic": "Yo-kitch", "Doncic": "Don-chich", "Celtics": "Sell-tics", "Celtic": "Sell-tic",
+          "rebounds": "ree-bounds", "rebound": "ree-bound"}
 CACHE = Path("voice_cache")
 
 
@@ -53,17 +57,28 @@ def request(voice, text):
         raise RuntimeError(f"ElevenLabs refused ({error.code}): {error.read().decode(errors='replace')[:300]}")
 
 
-def decode(mp3):
-    """MP3 to samples, with the silent ends trimmed and the loudness matched so joins sound even."""
+def samples(mp3):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", str(SR), "pipe:1"],
                          input=mp3, capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, np.float32)
+    return np.frombuffer(raw, np.float32)
+
+
+def ending(mp3):
+    """How loud the very end is. ElevenLabs v3 sometimes stops mid-word; a finished line dies away to near silence."""
+    return float(np.sqrt(np.mean(samples(mp3)[-int(SR * 0.03):] ** 2)))
+
+
+def decode(mp3):
+    """MP3 to samples, keeping the whole tail, with the loudness matched so joins sound even."""
+    a = samples(mp3)
     loud = np.where(np.abs(a) > 0.006)[0]
     if not len(loud):
         raise RuntimeError("ElevenLabs sent back silence")
-    a = a[max(loud[0] - 1200, 0): loud[-1] + 2400].copy()
+    end = np.where(np.abs(a) > 0.001)[0][-1]                  # the quiet tail of the last word counts too
+    a = a[max(loud[0] - 1200, 0): end + int(SR * 0.15)].copy()
     a *= 0.09 / max(float(np.sqrt(np.mean(a[np.abs(a) > 0.01] ** 2))), 1e-4)
-    return np.clip(a, -0.97, 0.97).astype(np.float32)
+    a[-240:] *= np.linspace(1, 0, 240)                        # no click at the join
+    return np.concatenate([np.clip(a, -0.97, 0.97), np.zeros(int(SR * 0.05), np.float32)]).astype(np.float32)
 
 
 def chunks(text, reuse):
@@ -82,7 +97,7 @@ def clip(voice, key, sentence, saved, name):
     def written(body):
         for word, sound in SAY_AS.items():
             body = re.sub(rf"\b{word}\b", sound, body)
-        return TAGS.get(key, "") + body
+        return TAG_FOR.get(sentence, TAGS.get(key, PLAIN)) + body + " ..."     # the dots give the last word room
 
     script = written(compact(sentence))
     slug = "-".join(re.findall(r"[a-z]+", sentence.lower()))[:50]
@@ -90,16 +105,24 @@ def clip(voice, key, sentence, saved, name):
     if saved and path.exists():
         print(f"  reused: {sentence}")
         return decode(path.read_bytes())
-    for attempt in (script, written(sentence)):          # second go spells the numbers out
+    spare = None                                                             # clear, but the end looks clipped
+    for attempt in (script, written(sentence), script):                      # second go spells the numbers out
         mp3 = request(voice, attempt)
-        audio = decode(mp3)
+        audio, tail = decode(mp3), ending(mp3)
         share, numbers_ok, heard = speech_check.score(sentence, audio, SR, name)
-        print(f"  voice check {key}: {share:.0%}{'' if numbers_ok else ', NUMBERS DIFFER'} ({len(attempt)} characters) | heard: {heard.strip()}")
+        print(f"  voice check {key}: {share:.0%}{'' if numbers_ok else ', NUMBERS DIFFER'}"
+              f"{', ENDS ABRUPTLY' if tail > 0.012 else ''} ({len(attempt)} characters) | heard: {heard.strip()}")
         if key == "who" or (share >= 0.8 and numbers_ok):
-            if saved:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(mp3)
-            return audio
+            if tail <= 0.012:
+                if saved:                                                    # only whole takes are kept
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(mp3)
+                return audio
+            if spare is None or tail < spare[0]:
+                spare = (tail, audio)
+    if spare:
+        print(f"::warning::This line may end early and was not saved: {sentence}")
+        return spare[1]
     raise RuntimeError(f"ElevenLabs audio was not clear enough for: {sentence}")
 
 
