@@ -33,22 +33,81 @@ SAY = {
     "Porzingis": "pɔːɹzˈɪŋɡɪs", "Sengun": "ʃɛŋɡˈuːn", "Siakam": "siˈɑːkæm", "Shai": "ʃˈeɪ",
     "Gilgeous": "ɡˈɪldʒəs", "Wembanyama": "wˌɛmbənjˈɑːmə", "Valanciunas": "vˌælənsʃˈuːnəs",
     "Dejounte": "dəʒˈɑːnteɪ", "Jaquez": "hˈɑːkɛz", "Jaime": "hˈaɪmi", "Avdija": "ˈævdiːjə",
+    "lock in the": "lˌɑkɪn ðə",          # "lock in" said softly, straight through
+    "loyal": "lˈɔɪjəl",                  # two clear beats: loy-al
     "Kuminga": "kuːmˈɪŋɡə", "Herro": "hˈɪɹoʊ", "Podziemski": "pɑːdʒˈɛmski", "Edey": "ˈiːdi",
 }
 GREEN, RED = "#2FD17C", "#E5534B"
 ACCENT = {"bithoops": "#DA874C", "bitfooty": "#DA336A", "bitfutbol": "#3BB273"}
 
 
+def rise(a, top=1.25, span=0.4):
+    """Tilt the pitch up over the end of a line, so a question sounds like one."""
+    try:
+        import parselmouth
+        from parselmouth.praat import call
+    except ImportError:                  # the reel still posts, just without the lift
+        print("praat-parselmouth isn't installed: questions keep a flat ending")
+        return a
+    snd = parselmouth.Sound(a.astype(np.float64), SR)
+    pitch = snd.to_pitch(0.01, 60, 300)
+    f, times = pitch.selected_array["frequency"], pitch.xs()
+    if not (f > 0).any():
+        return a
+    start = times[f > 0][-1] - span
+    usual = np.median(f[(f > 0) & (times < start)]) if ((f > 0) & (times < start)).any() else np.median(f[f > 0])
+    man = call(snd, "To Manipulation", 0.01, 60, 300)
+    tier = call("Create PitchTier", "q", 0, snd.duration)
+    for t, hz in zip(times, f):
+        if not hz:
+            continue
+        if t >= start:                   # glide from where the voice is up to "top" times its usual pitch
+            x = min((t - start) / span, 1.0)
+            hz = (1 - x) * hz + x * max(hz, usual) * top
+        call(tier, "Add point", float(t), float(hz))
+    call([tier, man], "Replace pitch tier")
+    return call(man, "Get resynthesis (overlap-add)").values[0].astype(np.float32)
+
+
+# Short questions ("Would you trust this player?") sound odd on the last word, so they borrow "player" from
+# a line where it sounds right.
+DONOR = "Would you buy the dip on this player?"
+
+
+def last_word_start(a):
+    """The quiet instant where the lips close for the "p" of a final "player"."""
+    step = int(SR * 0.005)
+    end = np.where(np.abs(a) > 0.01)[0][-1]
+    spots = range(max(end - int(SR * 0.65), 0), end - int(SR * 0.22), step)
+    return min(spots, key=lambda i: float(np.square(a[i:i + 4 * step]).mean())) + 2 * step
+
+
+def borrow_player(a, donor):
+    head, tail = a[:last_word_start(a)].copy(), donor[last_word_start(donor):].copy()
+    n = int(SR * 0.008)                                  # a tiny blend so the join can't click
+    head[-n:] = head[-n:] * np.linspace(1, 0, n) + tail[:n] * np.linspace(0, 1, n)
+    return np.concatenate([head, tail[n:]]).astype(np.float32)
+
+
+def voiced(k, voice, sentence, speed):
+    """One sentence, spoken, with the pronunciation fixes."""
+    sentence = unicodedata.normalize("NFKD", sentence).encode("ascii", "ignore").decode()   # Doncic, Jokic
+    ph = k.tokenizer.phonemize(sentence, "en-us")
+    for word, sound in SAY.items():
+        if re.search(rf"\b{word}\b", sentence):
+            ph = ph.replace(k.tokenizer.phonemize(word, "en-us").strip(" ."), sound)
+    a, sr = k.create(ph, voice=voice, speed=speed - (0.08 if sentence.endswith("?") else 0), is_phonemes=True)
+    assert sr == SR
+    return a
+
+
 def say(k, voice, text, speed):
     parts = []                           # one sentence at a time; questions a little slower
     for sentence in re.split(r"(?<=[?.!])\s+", text.strip()):
-        sentence = unicodedata.normalize("NFKD", sentence).encode("ascii", "ignore").decode()   # Doncic, Jokic
-        ph = k.tokenizer.phonemize(sentence, "en-us")
-        for word, sound in SAY.items():
-            if re.search(rf"\b{word}\b", sentence):
-                ph = ph.replace(k.tokenizer.phonemize(word, "en-us").strip(" ."), sound)
-        a, sr = k.create(ph, voice=voice, speed=speed - (0.08 if sentence.endswith("?") else 0), is_phonemes=True)
-        assert sr == SR
+        a = voiced(k, voice, sentence, speed)
+        if sentence.endswith("?"):
+            short = sentence.endswith("this player?") and len(sentence.split()) <= 8
+            a = borrow_player(a, rise(voiced(k, voice, DONOR, speed))) if short else rise(a)
         parts += [a, np.zeros(int(SR * 0.1), np.float32)]
     a = np.concatenate(parts[:-1])
     loud = np.where(np.abs(a) > 0.004)[0]            # keep soft first and last sounds
