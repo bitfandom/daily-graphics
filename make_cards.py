@@ -1,6 +1,6 @@
 """Make 4:5 buy / sell cards with a random player image for each.
 
-Images live in players/<sport>/buy and players/<sport>/sell.
+Images live in players/<sport>/buy and /sell, or <sport>/buy and /sell.
 """
 import base64
 import html
@@ -52,6 +52,8 @@ GLOW = {
 def pick_images(sport, action, count):
     """Random images, never the same one twice."""
     folder = Path("players") / sport / action
+    if not folder.is_dir():                    # or uploaded without the players folder
+        folder = Path(sport) / action
     images = sorted(folder.glob("*.png"))
     if len(images) < count:
         raise SystemExit(f"Need {count} images in {folder}, found {len(images)}")
