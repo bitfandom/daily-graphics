@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install playwright==1.60.0 pillow numpy soundfile kokoro-onnx sherpa-onnx
+      - run: pip install playwright==1.60.0 pillow numpy soundfile kokoro-onnx sherpa-onnx praat-parselmouth
       - run: playwright install --with-deps chromium
       - run: sudo apt-get install -y ffmpeg
       - run: npm install --no-save --no-package-lock @fontsource/barlow-condensed@5 @fontsource/inter@5
