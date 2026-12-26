@@ -8,6 +8,7 @@ import html
 import io
 import json
 import random
+import os
 import re
 import subprocess
 import unicodedata
@@ -19,6 +20,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 import make_graphics as g
+import eleven
 import speech_check
 
 FPS, SR = 30, 24000
@@ -139,6 +141,21 @@ def speak(lines, name):
             raise SystemExit(f"The voiceover was not clear enough, so nothing was made.\nWanted: {text}\nHeard: {heard}")
         out[key] = audio
     return out
+
+
+def narrate(data):
+    """ElevenLabs where it is switched on, otherwise the built-in voice."""
+    if eleven.active(data["sport"]):
+        try:
+            out, speak.last = eleven.speak(data["lines"], data["name"], data["sport"], data["reuse"])
+            print("VOICE: ElevenLabs v3")
+            return out
+        except Exception as error:
+            if os.environ.get("PREVIEW"):
+                raise                      # a preview is for hearing the new voice, so never swap it quietly
+            print(f"::warning::ElevenLabs failed, so the built-in voice was used: {error}")
+    print("VOICE: built in")
+    return speak(data["lines"], data["name"])
 
 
 def timeline(dur):
@@ -394,7 +411,7 @@ FIT_TEXT = """(()=>{
 
 
 def make(data, video, cover):
-    voice = speak(data["lines"], data["name"])
+    voice = narrate(data)
     at, t = timeline({k: len(v) / SR for k, v in voice.items()})
     t["stick"] = at["hook"] + speak.last["hook"]               # "Stick around...": BUY and SELL take over
     sf.write("reel_audio.wav", soundtrack(voice, at, t), SR)
