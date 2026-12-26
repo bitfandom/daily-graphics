@@ -21,6 +21,9 @@ def commit():
 # Post only if a game was played this recently, so off-seasons are skipped
 MAX_DAYS_OLD = 3
 
+# Sports that aren't live yet: nothing is posted for them before this date
+LAUNCH = {"bitfutbol": date(2027, 8, 1)}
+
 
 def today():
     return datetime.now(ZoneInfo("Australia/Melbourne")).date()
@@ -52,6 +55,9 @@ def read(name):
 
 
 def post(sport):
+    if sport in LAUNCH and today() < LAUNCH[sport]:
+        print(f"{sport}: not live until {LAUNCH[sport]:%d %B %Y}, not posting")
+        return
     token = os.environ.get("IG_TOKEN", "").strip()
     user = os.environ.get("IG_USER_ID", "").strip()
     if not token or not user:
@@ -65,6 +71,8 @@ def post(sport):
     if not recent_games(images[-1]):
         print(f"{sport}: no games in the last {MAX_DAYS_OLD} days, not posting")
         return
+    history = read("stories.json")
+    done = history.setdefault(sport, [])          # everything already posted
     if not marker.exists() or marker.read_text() in done:
         print(f"{sport}: nothing new to post")
         return
