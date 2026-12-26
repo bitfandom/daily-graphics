@@ -23,6 +23,11 @@ svg text{stroke:#000;stroke-width:7px;stroke-linejoin:round;paint-order:stroke}
 #name{text-shadow:0 4px 24px #080A10,0 0 10px #080A10}
 #h1{top:915px;height:300px;font-size:156px;line-height:.95;text-shadow:0 6px 30px #080A10,0 0 12px #080A10}
 #h1 div{transform-origin:center}
+/* the question mark is painted like the team's icon, over a copy that gives it an outline */
+.qm{position:relative;display:inline-block}
+.qb,.qf{display:inline-block;padding:0 .2em}
+.qm .qb{color:#000;-webkit-text-stroke:__RIMW__ __RIM__}
+.qm .qf{position:absolute;left:0;top:0;-webkit-text-stroke:0;color:transparent;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text}
 .btn{position:absolute;left:190px;width:700px;height:134px;border-radius:30px;text-align:center;font-size:96px;line-height:130px}
 </style>
 <div id="fx"></div>
@@ -33,17 +38,19 @@ svg text{stroke:#000;stroke-width:7px;stroke-linejoin:round;paint-order:stroke}
   <path id="line" fill="none" stroke="__TREND__" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 12px __TREND__)"/>
   <circle id="head" r="15" fill="#fff" stroke="__TREND__" stroke-width="7"/>
  </svg>
- <img class="who sil" id="sil" src="__PLAYER__"><div class="t big" id="q" style="top:555px;font-size:290px;color:#DA874C">?</div>
+ <img class="who sil" id="sil" src="__PLAYER__"><div class="t big" id="q" style="top:555px;font-size:290px"><span class="qm"><span class="qb">?</span><span class="qf">?</span></span></div>
  <div class="cap big" id="h1"><div id="w1">__H1__</div><div id="w2">__H2__</div></div>
+ <div class="btn big" id="y0" style="left:140px;width:390px;top:990px;height:150px;line-height:146px;background:#1FA463;opacity:0">Buy</div>
+ <div class="btn big" id="y1" style="left:550px;width:390px;top:990px;height:150px;line-height:146px;background:#D64541;opacity:0">Sell</div>
  <div class="t big" id="p1" style="top:1222px;font-size:205px;color:#E8B23D;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #080A10,0 0 14px #080A10,0 6px 34px #080A10">__PRICE__</div>
  <div class="t" id="stick" style="top:1470px;font-size:32px;color:#D5D8E2;letter-spacing:2px">STICK AROUND FOR THE REVEAL</div>
 </div>
-<div class="s" id="s2"><img class="logo" src="__LOGO__"><img class="who sil" src="__PLAYER__"><div class="t big" style="top:610px;font-size:240px;color:#DA874C">?</div>
- <div class="cap big" style="font-size:__CLUESIZE__px;color:#DA874C"><div>__CLUE__</div></div>
+<div class="s" id="s2"><img class="logo" src="__LOGO__"><img class="who sil" src="__PLAYER__"><div class="t big" style="top:610px;font-size:240px"><span class="qm"><span class="qb">?</span><span class="qf">?</span></span></div>
+ <div class="cap big" style="font-size:__CLUESIZE__px"><div>__CLUE__</div></div>
  <div class="tile" style="left:140px;top:1085px;border-color:#DA874C"><small>CURRENT PRICE</small><b id="v0" style="color:#E8B23D"></b></div>
  <div class="tile" style="left:550px;top:1085px"><small>SEASON AVERAGE</small><b id="v1"></b></div>
  <div class="tile" style="left:140px;top:1320px"><small>LAST GAME VALUE</small><b id="v2"></b></div>
- <div class="tile" id="lastTile" style="left:550px;top:1320px"><small>PRICE CHANGE</small><b id="v3" style="color:__TREND__;font-size:104px"></b></div>
+ <div class="tile" id="lastTile" style="left:550px;top:1320px"><small>LAST PRICE CHANGE</small><b id="v3" style="color:__TREND__;font-size:104px"></b></div>
 </div>
 <div class="s" id="s3"><img class="logo" src="__LOGO__">__HISTORY__
  <div class="a big" id="count" style="left:420px;top:545px;width:240px;height:240px;border-radius:120px;border:12px solid #DA874C;background:rgba(8,10,16,.9);text-align:center;font-size:150px;line-height:214px"></div>
@@ -83,9 +90,12 @@ function render(t){
     $('w1').style.transform=`scale(${1+0.35*(1-ease(clamp(t/0.3)))+0.02*Math.sin(t*5)})`;
     const w=clamp((t-0.28)/0.3);
     $('w2').style.opacity=w; $('w2').style.transform=`scale(${1+0.6*(1-ease(w))+0.025*Math.sin(t*5+1.6)})`;
-    const p=ease(clamp((t-0.35)/1.1));
-    $('p1').textContent='$'+(V[0]*p).toFixed(2);
-    $('p1').style.transform=`scale(${1+0.16*pop(t-1.45,0.35)+0.02*Math.sin(t*3)})`;
+    // starts at the price before the last game, waits a second, then ticks to today's price over 1.5 seconds
+    const x=clamp((t-1)/1.5), p=x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2, landed=x>0.999;
+    const move=Math.round((V[0]-V[4])*100);
+    $('p1').textContent='$'+(V[4]+(V[0]-V[4])*p).toFixed(2);
+    $('p1').style.color=landed&&move?(move>0?'#2FD17C':'#E5534B'):'#E8B23D';
+    $('p1').style.transform=`scale(${1+0.16*pop(t-2.5,0.35)+0.02*Math.sin(t*3)})`;
     const head=40+900*ease(clamp(t/1.3)), pts=[];
     const price=x=>{const u=(x+t*240)/1000; const tri=(f,o)=>2*Math.abs(2*((u*f+o)%1)-1)-1;
       return __BASE__+(__SLOPE__)*Math.pow(x/940,2)+52*tri(2.3,0.1)+30*tri(5.7,0.4)+14*tri(13.1,0.7);};
@@ -94,6 +104,12 @@ function render(t){
     $('line').setAttribute('d','M'+pts.join('L'));
     $('area').setAttribute('d','M'+pts.join('L')+'L'+head+',1540L0,1540Z');
     $('head').setAttribute('cx',head); $('head').setAttribute('cy',price(head)); $('head').setAttribute('r',13+4*Math.abs(Math.sin(t*5)));
+    // as the voice says "stick around", the question shrinks away, then BUY and SELL pulse once each
+    const gone=clamp((t-T.stick)/0.3), here=clamp((t-T.stick-0.2)/0.3), beat=Math.max(0,t-T.stick-0.5)/0.55;
+    $('h1').style.transform=`scale(${1-ease(gone)})`; $('h1').style.opacity=1-gone;
+    [0,1].forEach(i=>{ const b=$('y'+i), on=here>=1&&Math.floor(beat)===i, k=on?Math.sin(Math.PI*(beat%1)):0;
+      b.style.opacity=clamp(here*3); b.style.transform=`scale(${back(here)*(1+0.14*k)})`;
+      b.style.boxShadow=`0 0 ${60*k}px ${10*k}px ${i?'rgba(214,69,65,.8)':'rgba(31,164,99,.8)'}`; });
     $('stick').style.opacity=0.65+0.35*Math.abs(Math.sin(t*3));
     document.querySelector('#s1 .logo').style.transform=`translateY(${-60*(1-ease(clamp(t/0.4)))}px)`;
   }
@@ -102,7 +118,7 @@ function render(t){
   }
   if(s===2){
     const x=t-T.t2;
-    V.forEach((v,i)=>{ const n=(v*ease(clamp((x-0.15-i*0.5)/1.0))); $('v'+i).textContent=i===3?(n>0?'+':'')+n.toFixed(1)+'%':(n<0?'-':'')+'$'+Math.abs(n).toFixed(2); });
+    V.slice(0,4).forEach((v,i)=>{ const n=(v*ease(clamp((x-0.15-i*0.5)/1.0))); $('v'+i).textContent=i===3?(n>0?'+':'')+n.toFixed(1)+'%':(n<0?'-':'')+'$'+Math.abs(n).toFixed(2); });
     const hot=x>2.7;
     $('lastTile').style.borderColor=hot?'#DA874C':'#252A3B';
     $('lastTile').style.transform=`scale(${1+0.05*pop(x-2.7,0.45)})`;
