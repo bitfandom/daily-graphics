@@ -3,6 +3,7 @@
 make(data, video_path, cover_path) is all that reels.py calls.
 """
 import base64
+import colorsys
 import html
 import io
 import json
@@ -26,7 +27,7 @@ FONTS_DIR = Path("node_modules/@fontsource")
 # How the voice should say names it gets wrong (word -> phonetic spelling). Add a line to fix another
 SAY = {
     "rebound": "ɹˈiːbaʊnd", "rebounds": "ɹˈiːbaʊndz",
-    "Celtics": "sˈɛltɪks", "76ers": "sˌɛvənti sˈɪksɚz", "Spurs": "spˈɜːɹz",
+    "Celtics": "sˈɛltɪks", "Celtic": "sˈɛltɪk", "76er": "sˌɛvənti sˈɪksɚ", "Spur": "spˈɜːɹ", "76ers": "sˌɛvənti sˈɪksɚz", "Spurs": "spˈɜːɹz",
     "Antetokounmpo": "ˌɑːntɛtəkˈuːmpoʊ", "Giannis": "jˈɑːnɪs", "Gobert": "ɡoʊbˈɛɹ", "Doncic": "dˈɑːntʃɪtʃ",
     "Luka": "lˈuːkə", "Jokic": "jˈoʊkɪtʃ", "Vucevic": "vˈuːtʃəvɪtʃ", "Nurkic": "nˈɜːɹkɪtʃ", "Zubac": "zˈuːbæts",
     "Porzingis": "pɔːɹzˈɪŋɡɪs", "Sengun": "ʃɛŋɡˈuːn", "Siakam": "siˈɑːkæm", "Shai": "ʃˈeɪ",
@@ -51,7 +52,9 @@ def say(k, voice, text, speed):
         parts += [a, np.zeros(int(SR * 0.1), np.float32)]
     a = np.concatenate(parts[:-1])
     loud = np.where(np.abs(a) > 0.004)[0]            # keep soft first and last sounds
-    return a[max(loud[0] - 1200, 0): loud[-1] + 2400]
+    start = max(loud[0] - 1200, 0)
+    say.last = (sum(len(x) for x in parts[:-2]) - start) / SR      # when the last sentence begins
+    return a[start: loud[-1] + 2400]
 
 
 def speak(lines, name):
@@ -59,6 +62,7 @@ def speak(lines, name):
     k = Kokoro(str(MODELS / "kokoro-v1.0.onnx"), str(MODELS / "voices-v1.0.bin"))
     voice = 0.7 * k.get_voice_style("am_michael") + 0.3 * k.get_voice_style("am_onyx")
     out = {}
+    speak.last = {}
     for key, text in lines.items():
         best = None
         for speed in (1.15, 1.06, 0.98, 1.1):        # slow down until it is heard correctly
@@ -66,10 +70,10 @@ def speak(lines, name):
             share, numbers_ok, heard = speech_check.score(text, audio, SR, name)
             rank = (numbers_ok, share)
             if best is None or rank > best[0]:
-                best = (rank, audio, heard, speed)
+                best = (rank, audio, heard, speed, say.last)
             if numbers_ok and share >= 0.99:
                 break
-        (numbers_ok, share), audio, heard, speed = best
+        (numbers_ok, share), audio, heard, speed, speak.last[key] = best
         print(f"voice check {key}: {share:.0%} at speed {speed}{'' if numbers_ok else ', NUMBERS DIFFER'} | heard: {heard.strip()}")
         # the name line is mostly a name, so there is little to check
         if key != "who" and (share < 0.8 or not numbers_ok):
@@ -160,6 +164,40 @@ def captions(pairs):
     return out
 
 
+# colours taken from the club's icon. Change a club here if its text is hard to read
+TEAM_TEXT = {("bithoops", "CHA"): ("#6E45A8", "#48A5B8")}
+
+
+def lift(colour):
+    """Brightens a dark club colour enough to be read on the dark background. Black and grey are left alone."""
+    c = colour.lstrip("#")
+    c = "".join(x * 2 for x in c) if len(c) == 3 else c
+    h, l, s = colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    if s < 0.15:
+        return "#" + c
+    rgb = colorsys.hls_to_rgb(h, max(l, 0.48), min(s, 0.75) if l < 0.48 else s)
+    return "#" + "".join(f"{round(x * 255):02X}" for x in rgb)
+
+
+def team_style(sport, code):
+    """(icon painting, outline colour, colour 1, colour 2) for a team."""
+    code = "NTH" if code == "NME" else code                          # North Melbourne
+    icon = g.ICONS[sport].get(code) or ACCENT[sport]
+    painting = re.sub(r"#[0-9A-Fa-f]{3,6}", lambda m: lift(m.group(0)), icon)
+    if painting.startswith("linear-gradient(90deg") and " 50%" in painting:
+        painting = painting.replace("(90deg", "(96deg", 1)          # the split leans with the italic
+    colours = list(dict.fromkeys(re.findall(r"#[0-9A-Fa-f]{3,6}", painting)))
+    if "gradient" not in painting:
+        painting = f"linear-gradient({painting},{painting})"
+    dark = lambda c: c.lower() in ("#000", "#000000", "#222", "#222222")
+    rim = "#E8EAF0" if any(dark(c) for c in colours) else "#000"     # black needs a light edge to show
+    text = ["#9AA0B0" if dark(c) else c for c in colours]
+    one, two = TEAM_TEXT.get((sport, code)) or (text[0], text[1] if len(text) > 1 else "#FFFFFF")
+    if (sport, code) in TEAM_TEXT:
+        painting = f"linear-gradient(96deg,{one} 50%,{two} 50%)"
+    return painting, rim, one, two
+
+
 def page(d, t):
     name = html.escape(d["name"])
     size = 100
@@ -167,24 +205,28 @@ def page(d, t):
         first, _, rest = name.partition(" ")
         name, size = f"{first}</div><div>{rest}", min(96, int(1500 / max(len(rest), 1)))
     up = d["change"] >= 0
+    painting, rim, one, two = team_style(d["sport"], d.get("code", ""))
+    label, _, value = d["clue"].partition(": ")
+    clue = f'<span style="color:{one}">{label}:</span> <span style="color:{two}">{value}</span>'
     out = (Path(__file__).parent / "reel_page.html").read_text(encoding="utf-8")
     values = {
         "FONTS": fonts(), "LOGO": "data:image/png;base64," + g.LOGOS[d["sport"]],
         "FANDOM": "data:image/png;base64," + g.FANDOM_LOGO, "PLAYER": player_image(d["sport"], d["verdict"]),
-        "PRICE": f"${d['price']:.2f}", "H1": d["screen"][0], "H2": d["screen"][1], "CLUE": d["clue"],
+        "PRICE": f"${d['price']:.2f}", "H1": d["screen"][0], "H2": d["screen"][1], "CLUE": clue,
         "CLUESIZE": str(min(86, int(1500 / len(d["clue"])))), "NAME": name, "NAMESIZE": str(size),
         "VERDICT": d["verdict"], "REASON": html.escape(d["reason"]),
         "VCOLOUR": {"BUY": GREEN, "SELL": RED}.get(d["verdict"], "#fff"),
         "TREND": GREEN if up else RED, "BASE": "1385" if up else "1245", "SLOPE": "-135" if up else "135",
         "HISTORY": history_chart(d["history"]), "CAPTIONS": captions(d["captions"]),
-        "T": json.dumps(t), "V": json.dumps([d["price"], d["season"], d["last"], d["change"]]),
+        "T": json.dumps(t), "V": json.dumps([d["price"], d["season"], d["last"], d["change"], d["history"][-2:][0][1]]),
     }
-    out = re.sub(r"__([A-Z0-9]+)__", lambda m: values[m.group(1)], out)
+    out = re.sub(r"__([A-Z0-9]+)__", lambda m: values.get(m.group(1), m.group(0)), out)
     colour = ACCENT[d["sport"]]                       # the page is drawn in BitHoops orange: swap it
     rgb = ",".join(str(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
     out = out.replace("color:accent", f"color:{colour}").replace("#DA874C", colour)
     dim = ",".join(str(int(int(colour[i:i + 2], 16) * 0.45)) for i in (1, 3, 5))    # outer background glow
-    return out.replace("218,135,76", rgb).replace("255,150,70", rgb).replace("120,55,20", dim)
+    out = out.replace("218,135,76", rgb).replace("255,150,70", rgb).replace("120,55,20", dim)
+    return out.replace("__RIMW__", ".14em" if rim == "#000" else ".07em").replace("__RIM__", rim).replace("</style>", f".qm .qf{{background-image:{painting}}}</style>", 1)
 
 
 def soundtrack(voice, at, t):
@@ -202,9 +244,9 @@ def soundtrack(voice, at, t):
         x = np.arange(int(length * SR)) / SR
         return (vol * np.sin(2 * np.pi * f * x) * np.exp(-x * 5 / length)).astype(np.float32)
 
-    for i in range(9):
-        add(tone(1500, 0.03, 0.09), 0.35 + i * 0.12)
-    add(tone(990, 0.3, 0.16), 1.45)
+    for i in range(14):                  # the price ticking from its old value to the new one
+        add(tone(1500, 0.03, 0.09), 1.05 + i * 0.105)
+    add(tone(990, 0.3, 0.16), 2.5)
     for c in t["c"]:
         add(tone(1100, 0.11, 0.4), c - 0.02)
     for i in range(18):                  # soft ticks as the numbers climb
@@ -263,6 +305,18 @@ SIT_ON_TEXT = """(()=>{
 })()"""
 
 
+PAINT_MARK = """(()=>{
+  const c=document.createElement('canvas').getContext('2d');
+  document.querySelectorAll('.qf').forEach(e=>{
+    const size=parseFloat(getComputedStyle(e).fontSize);
+    c.font=`italic 900 ${size}px BC`;
+    const m=c.measureText('?'), base=(size-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent;
+    e.style.backgroundSize=`${m.actualBoundingBoxLeft+m.actualBoundingBoxRight}px ${m.actualBoundingBoxAscent+m.actualBoundingBoxDescent}px`;
+    e.style.backgroundPosition=`${0.2*size-m.actualBoundingBoxLeft}px ${base-m.actualBoundingBoxAscent}px`;
+  });
+})()"""
+
+
 # screens are hidden until their turn, and hidden text has no width, so show each one while measuring
 FIT_TEXT = """(()=>{
   const screens=[...document.querySelectorAll('.s')];
@@ -283,6 +337,7 @@ FIT_TEXT = """(()=>{
 def make(data, video, cover):
     voice = speak(data["lines"], data["name"])
     at, t = timeline({k: len(v) / SR for k, v in voice.items()})
+    t["stick"] = at["hook"] + speak.last["hook"]               # "Stick around...": BUY and SELL take over
     sf.write("reel_audio.wav", soundtrack(voice, at, t), SR)
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -293,6 +348,7 @@ def make(data, video, cover):
         # shrink any line that is too wide, so every line stays centred
         view.evaluate(FIT_TEXT)
         view.evaluate(SIT_ON_TEXT)
+        view.evaluate(PAINT_MARK)
         ff = subprocess.Popen(
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
              "-i", "reel_audio.wav", "-af", "loudnorm=I=-15:TP=-1.5", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
