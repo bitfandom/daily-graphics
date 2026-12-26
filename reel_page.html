@@ -2,6 +2,9 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1080px;height:1920px;overflow:hidden;position:relative;color:#fff;font-family:IN,sans-serif;
  background:radial-gradient(ellipse 700px 700px at 50% 36%,rgba(218,135,76,.48),rgba(120,55,20,.2) 55%,transparent 76%),#080A10}
+/* thick black outline around all the writing, drawn behind the letters */
+body,body :not(svg):not(svg *){-webkit-text-stroke:.14em #000;paint-order:stroke fill}
+svg text{stroke:#000;stroke-width:7px;stroke-linejoin:round;paint-order:stroke}
 .s{position:absolute;inset:0;display:none}
 .a{position:absolute}
 .t{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;line-height:1}
@@ -99,7 +102,7 @@ function render(t){
   }
   if(s===2){
     const x=t-T.t2;
-    V.forEach((v,i)=>{ const n=(v*ease(clamp((x-0.15-i*0.5)/1.0))); $('v'+i).textContent=i===3?(n>0?'+':'')+n.toFixed(1)+'%':'$'+n.toFixed(2); });
+    V.forEach((v,i)=>{ const n=(v*ease(clamp((x-0.15-i*0.5)/1.0))); $('v'+i).textContent=i===3?(n>0?'+':'')+n.toFixed(1)+'%':(n<0?'-':'')+'$'+Math.abs(n).toFixed(2); });
     const hot=x>2.7;
     $('lastTile').style.borderColor=hot?'#DA874C':'#252A3B';
     $('lastTile').style.transform=`scale(${1+0.05*pop(x-2.7,0.45)})`;
