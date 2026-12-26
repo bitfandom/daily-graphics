@@ -64,23 +64,39 @@ def money(value):
     return f"-${abs(value):.2f}" if value < 0 else f"${value:.2f}"
 
 
-def pick_cards(players, used, mention):
-    """Buys and sells, dearest first, with at least one player above STAR_PRICE."""
+def next_lead():
+    """BUY and SELL take turns as the first slide, across all three platforms."""
+    record = Path("weekly.json")                  # written when a carousel is posted
+    last = json.loads(record.read_text()).get("first") if record.exists() else None
+    return "sell" if last == "buy" else "buy"
+
+
+def pick_cards(players, used, mention, lead="buy"):
+    """Buys and sells, dearest first. The first slide is from the lead side, above STAR_PRICE.
+
+    The other side only gets cheaper players, so the lead card stays the dearest of the six.
+    If the lead side has nobody expensive enough, the other side goes first.
+    """
     USED_LINES.clear()
-    for side in ("sell", "buy"):
+    for side in (lead, "sell" if lead == "buy" else "buy"):
+        other = "buy" if side == "sell" else "sell"
         taken = set(used)
         star = pick(players, side, taken, mention, star=True)
         if star is None:
             continue
-        other = "buy" if side == "sell" else "sell"
         said = any(c["rule"] in ("Hidden Gem", "Crowd Favourite") for c in star)
-        rest = pick(players, other, taken, mention and not said)
+        top = max(make_cards.value(c) for c in star)
+        cheaper = [p for p in players if round(p["price"], 2) < top]
+        try:
+            rest = pick(cheaper, other, taken, mention and not said)
+        except SystemExit:
+            continue
         buys, sells = (star, rest) if side == "buy" else (rest, star)
         for cards in (buys, sells):
             cards.sort(key=make_cards.value, reverse=True)
         used.update(taken)
         return buys, sells
-    raise SystemExit(f"No player above ${STAR_PRICE:.0f} fits the rules, so nothing was made")
+    raise SystemExit(f"No player above ${STAR_PRICE:.0f} can lead the post, so nothing was made")
 
 
 def caption(buys, sells):
@@ -513,6 +529,8 @@ def pick(players, action, used, mention_owners=False, count=3, star=False):
             if pool is not players:
                 return None                      # no expensive player fits this side
             raise SystemExit(f"Only {len(chosen)} {action} picks qualify, so nothing was made")
+        if pool is not players:                  # headline: one of the dearest who qualify
+            options = sorted(options, key=lambda p: p["price"], reverse=True)[:5]
         p = random.choice(options[:TOP_CHOICES])
         name, reason, text, mentioned = describe(wanted, p, mention_owners)
         mention_owners = mention_owners and not mentioned
@@ -610,7 +628,7 @@ def main():
     used = resting(history, week)
     print(f"{len(used)} players resting from the last {REST_WEEKS} weeks")
     mention = any(p["own"] > 0 for p in players) and random.random() < OWNERSHIP_CHANCE
-    buys, sells = pick_cards(players, used, mention)
+    buys, sells = pick_cards(players, used, mention, next_lead())
     for action, c in make_cards.running_order(buys, sells):
         print(f"{action.upper():4} {c['name']:26} {c['price']:>7}  {c['reason']}")
     make_cards.make_carousel(site, buys, sells, label)
