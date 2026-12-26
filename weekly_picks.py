@@ -21,7 +21,7 @@ import make_cards
 MIN_GAMES, MAX_DAYS_IDLE = 3, 14       # skips injured and barely used players
 PRICE_FLOOR = 3.5                      # players at or below this never appear
 BANNED_PRICE = 10.0                    # the starting price: never featured, any sport
-REST_WEEKS = 2                         # weeks a featured player sits out
+REST_WEEKS = 4                         # no repeat within a 4 week period
 HISTORY = {"bithoops": Path("history.json"), "bitfooty": Path("history_bitfooty.json"),
            "bitfutbol": Path("history_bitfutbol.json")}
 
@@ -148,12 +148,19 @@ def add_hoops_games(players, rows, matches):
     """Who each BitHoops player faced last time out, from the site's fixtures."""
     team_of = {r["id"]: r.get("team_id") for r in rows}
     names = {r["team_id"]: r["teams"]["name"] for r in rows if r.get("team_id") and (r.get("teams") or {}).get("name")}
+    abbr_of = {r["id"]: (r.get("teams") or {}).get("abbr") for r in rows}
+    full = {(r.get("teams") or {}).get("abbr"): (r.get("teams") or {}).get("name") for r in rows}
     for p in players:
         team = team_of.get(p["id"])
         for m in matches:
             sides = (m.get("home_team_id"), m.get("away_team_id"))
             if team and m.get("match_date") == p.get("day") and team in sides:
                 p["game"] = last_game(p["scores"][0], names.get(sides[1 - sides.index(team)]), team == sides[0], "the ")
+                break
+            abbrs = [(m.get(k) or {}).get("abbr") for k in ("teams_home", "teams_away")]
+            if abbr_of.get(p["id"]) in abbrs and (m.get("match_date") or "")[:10] == (p.get("day") or "")[:10]:
+                away = abbrs.index(abbr_of[p["id"]]) == 1
+                p["game"] = last_game(p["scores"][0], full.get(abbrs[0 if away else 1]), not away, "the ")
                 break
 
 
@@ -397,7 +404,7 @@ def fetch_footy():
         elif path.endswith("/rest/v1/matches"):
             for row in response.json():
                 if "match_date" in row:
-                    matches[row["id"]] = row
+                    matches.setdefault(row["id"], {}).update(row)
         elif path.endswith("/rpc/get_valuation_dataset"):
             data.update(response.json())
 
@@ -560,8 +567,9 @@ def fetch():
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.on("response", record)
-        page.goto("https://bithoops.com/market", wait_until="domcontentloaded")
-        page.wait_for_timeout(30000)
+        for path in ("/", "/market"):
+            page.goto("https://bithoops.com" + path, wait_until="domcontentloaded")
+            page.wait_for_timeout(25000)
         browser.close()
     if not players or not summaries:
         raise SystemExit("The Market page did not load its data. Try again.")
@@ -583,7 +591,7 @@ def post_dates(today):
 def resting(history, week):
     """Ids of players featured in the previous REST_WEEKS weeks."""
     return {pid for day, ids in history.items()
-            if 0 < (week - date.fromisoformat(day)).days <= 7 * REST_WEEKS for pid in ids}
+            if 0 < (week - date.fromisoformat(day)).days < 7 * REST_WEEKS for pid in ids}
 
 
 def main():
@@ -626,6 +634,10 @@ def main():
     history_file = HISTORY[site]
     history = json.loads(history_file.read_text()) if history_file.exists() else {}
     used = resting(history, week)
+    reels = Path(f"history_reels_{site}.json")
+    if reels.exists():
+        used |= {r["id"] for r in json.loads(reels.read_text(encoding="utf-8"))
+                 if (week - date.fromisoformat(r["at"])).days < 7 * REST_WEEKS}
     print(f"{len(used)} players resting from the last {REST_WEEKS} weeks")
     mention = any(p["own"] > 0 for p in players) and random.random() < OWNERSHIP_CHANCE
     buys, sells = pick_cards(players, used, mention, next_lead())
