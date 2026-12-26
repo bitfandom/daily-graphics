@@ -102,18 +102,33 @@ def make_cards(sport, action, cards, date_label):
     return files
 
 
+def value(card):
+    return float(card["price"].lstrip("$").replace(",", ""))
+
+
+def running_order(buys, sells):
+    """[(action, card)] alternating, starting with the side that holds the dearest player."""
+    sides = [("buy", buys), ("sell", sells)]
+    if value(sells[0]) > value(buys[0]):
+        sides.reverse()
+    return [(action, cards[i]) for i in range(len(buys)) for action, cards in sides]
+
+
 def make_carousel(sport, buys, sells, date_label):
-    """Slides in posting order: buy, sell, buy, sell, buy, sell, then the call to action."""
+    """Alternating buy and sell slides, dearest player first, then the call to action.
+
+    buys and sells must each be sorted with the most expensive first.
+    """
     if len(buys) != 3 or len(sells) != 3:
         raise SystemExit("A carousel needs exactly 3 buys and 3 sells")
-    pairs = zip(make_cards(sport, "buy", buys, date_label),
-                make_cards(sport, "sell", sells, date_label))
+    made = {"buy": iter(make_cards(sport, "buy", buys, date_label)),
+            "sell": iter(make_cards(sport, "sell", sells, date_label))}
+    order = running_order(buys, sells)
     files = []
-    for number, (buy, sell) in enumerate(pairs):
-        for offset, (old, action) in enumerate(((buy, "buy"), (sell, "sell"))):
-            files.append(f"{sport}_slide{number * 2 + offset + 1}_{action}.jpg")
-            os.replace(old, files[-1])
+    for number, (action, _) in enumerate(order, 1):
+        files.append(f"{sport}_slide{number}_{action}.jpg")
+        os.replace(next(made[action]), files[-1])
     import make_cta
-    holdings = [card for pair in zip(buys, sells) for card in pair]
+    holdings = [card for _, card in order]
     files.append(make_cta.make_cta(sport, holdings, f"{sport}_slide7_cta.jpg"))
     return files
