@@ -366,7 +366,7 @@ def post_caption(kind):
         "flat": "A proper coin flip this one \U0001FA99",
     }[kind]
     return (f"{first}\n\nBuy, sell or hold? Drop your call below \U0001F447 then stick around for the reveal.\n\n"
-            "Play free at bitfandom.com. No real money required.\n\n#NBA #BitHoops #FantasyBasketball #HoopsTalk")
+            "Play free at bitfandom.com. No real money required.")
 
 
 # ---------- running ----------
