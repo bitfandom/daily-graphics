@@ -1,0 +1,135 @@
+<!doctype html><meta charset="utf-8"><style>__FONTS__
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1920px;overflow:hidden;position:relative;color:#fff;font-family:IN,sans-serif;
+ background:radial-gradient(ellipse 700px 700px at 50% 36%,rgba(218,135,76,.48),rgba(120,55,20,.2) 55%,transparent 76%),#080A10}
+.s{position:absolute;inset:0;display:none}
+.a{position:absolute}
+.t{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;line-height:1}
+.big{font-family:BC;font-style:italic;font-weight:900;text-transform:uppercase}
+.logo{position:absolute;left:445px;top:256px;width:190px;height:93px;object-fit:contain}
+.who{position:absolute;left:140px;top:355px;width:800px;height:535px;object-fit:contain;object-position:center bottom}
+.sil{filter:brightness(0) drop-shadow(0 0 3px rgba(255,150,70,.95)) drop-shadow(0 0 34px rgba(218,135,76,.75))}
+.cap{position:absolute;left:140px;width:800px;top:895px;height:175px;display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:.98}
+.tile{position:absolute;width:390px;height:215px;border-radius:28px;background:rgba(20,23,36,.94);border:3px solid #252A3B;text-align:center}
+.tile small{display:block;font-size:26px;color:#B9BECE;margin-top:28px}
+.tile b{display:block;font-family:BC;font-style:italic;font-size:122px;line-height:1.08;font-variant-numeric:tabular-nums}
+.dot{position:absolute;border-radius:50%;background:#FFB272}
+#s1 .who{top:385px;height:610px}
+#s2 .who{top:405px}
+#s4 .who{top:398px;height:517px}
+#name{text-shadow:0 4px 24px #080A10,0 0 10px #080A10}
+#h1{top:915px;height:300px;font-size:156px;line-height:.95;text-shadow:0 6px 30px #080A10,0 0 12px #080A10}
+#h1 div{transform-origin:center}
+.btn{position:absolute;left:190px;width:700px;height:134px;border-radius:30px;text-align:center;font-size:96px;line-height:130px}
+</style>
+<div id="fx"></div>
+<div class="s" id="s1"><img class="logo" src="__LOGO__">
+ <svg class="a" id="chart" width="1080" height="1920" style="left:0;top:0">
+  <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="__TREND__" stop-opacity=".30"/><stop offset="1" stop-color="__TREND__" stop-opacity="0"/></linearGradient></defs>
+  <path id="area" fill="none"/>
+  <path id="line" fill="none" stroke="__TREND__" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 12px __TREND__)"/>
+  <circle id="head" r="15" fill="#fff" stroke="__TREND__" stroke-width="7"/>
+ </svg>
+ <img class="who sil" id="sil" src="__PLAYER__"><div class="t big" id="q" style="top:555px;font-size:290px;color:#DA874C">?</div>
+ <div class="cap big" id="h1"><div id="w1">__H1__</div><div id="w2">__H2__</div></div>
+ <div class="t big" id="p1" style="top:1222px;font-size:205px;color:#E8B23D;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #080A10,0 0 14px #080A10,0 6px 34px #080A10">__PRICE__</div>
+ <div class="t" id="stick" style="top:1470px;font-size:32px;color:#D5D8E2;letter-spacing:2px">STICK AROUND FOR THE REVEAL</div>
+</div>
+<div class="s" id="s2"><img class="logo" src="__LOGO__"><img class="who sil" src="__PLAYER__"><div class="t big" style="top:610px;font-size:240px;color:#DA874C">?</div>
+ <div class="cap big" style="font-size:__CLUESIZE__px;color:#DA874C"><div>__CLUE__</div></div>
+ <div class="tile" style="left:140px;top:1085px;border-color:#DA874C"><small>CURRENT PRICE</small><b id="v0" style="color:#E8B23D"></b></div>
+ <div class="tile" style="left:550px;top:1085px"><small>SEASON AVERAGE</small><b id="v1"></b></div>
+ <div class="tile" style="left:140px;top:1320px"><small>LAST GAME VALUE</small><b id="v2"></b></div>
+ <div class="tile" id="lastTile" style="left:550px;top:1320px"><small>PRICE CHANGE</small><b id="v3" style="color:__TREND__;font-size:104px"></b></div>
+</div>
+<div class="s" id="s3"><img class="logo" src="__LOGO__">__HISTORY__
+ <div class="a big" id="count" style="left:420px;top:545px;width:240px;height:240px;border-radius:120px;border:12px solid #DA874C;background:rgba(8,10,16,.9);text-align:center;font-size:150px;line-height:214px"></div>
+ __CAPTIONS__
+ <div class="btn big" id="b0" style="top:1085px;background:#1FA463">Buy</div>
+ <div class="btn big" id="b1" style="top:1241px;background:#D64541">Sell</div>
+ <div class="btn big" id="b2" style="top:1397px;background:#4B5263">Hold</div>
+</div>
+<div class="s" id="s4"><img class="logo" src="__LOGO__">
+ <img class="who" id="img" src="__PLAYER__" style="filter:drop-shadow(0 0 3px rgba(255,150,70,.85)) drop-shadow(0 0 30px rgba(218,135,76,.55))">
+ <div class="cap big" id="name" style="font-size:__NAMESIZE__px"><div>__NAME__</div></div>
+ <div class="t big" id="call" style="top:1095px;font-size:106px;color:__VCOLOUR__">Our experts: __VERDICT__</div>
+ <div class="t" id="why" style="top:1220px;font-size:29px;color:#D5D8E2">__REASON__</div>
+ <div class="a" id="cta" style="left:150px;top:1288px;width:780px;height:175px;border-radius:32px;border:4px solid #DA874C;background:#141724;text-align:center">
+   <div class="big" style="font-size:60px;line-height:1;margin-top:18px;color:#DA874C">Play free at</div>
+   <div style="display:flex;justify-content:center;align-items:baseline;margin-top:20px;font-size:54px;line-height:1"><img src="__FANDOM__" style="width:500px;margin-right:4px">.com</div></div>
+ <div class="t" style="top:1500px;font-size:26px;color:#9AA0B4">In-game money only. No real money required.</div>
+</div>
+<script>
+const T=__T__, V=__V__;
+const $=id=>document.getElementById(id);
+const clamp=v=>Math.min(1,Math.max(0,v)), ease=p=>1-Math.pow(1-p,3);
+const pop=(x,len)=>x>0&&x<len?Math.sin(Math.PI*x/len):0;
+const back=p=>1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);
+const dots=[...Array(34)].map((_,i)=>{const d=document.createElement('div');d.className='dot';const z=4+(i*7)%9;d.style.width=d.style.height=z+'px';
+  d.style.left=(40+(i*311)%1000)+'px';d.style.opacity=0.12+((i*13)%10)/28;document.getElementById('fx').appendChild(d);return d;});
+function render(t){
+  const s=t<T.t2?1:t<T.t3?2:t<T.t4?3:4;
+  for(let i=1;i<5;i++) $('s'+i).style.display=i===s?'block':'none';
+  dots.forEach((d,i)=>{ const speed=60+(i*37)%150; d.style.top=(1920-((i*197+t*speed)%1920))+'px'; });
+  const since=t-(s===1?0:s===2?T.t2:s===3?T.t3:T.t4);
+  $('s'+s).style.transform=`scale(${1+0.07*(1-ease(clamp(since/0.28)))})`;
+  if(s===1){
+    const up=back(clamp(t/0.55));
+    $('sil').style.transform=`translateY(${90*(1-up)+9*Math.sin(t*2.2)}px) scale(${0.86+0.14*up+0.012*t})`;
+    $('q').style.transform=`translateY(${9*Math.sin(t*2.2)}px) rotate(${7*Math.sin(t*4)}deg) scale(${1+0.09*Math.abs(Math.sin(t*3.4))})`;
+    $('w1').style.transform=`scale(${1+0.35*(1-ease(clamp(t/0.3)))+0.02*Math.sin(t*5)})`;
+    const w=clamp((t-0.28)/0.3);
+    $('w2').style.opacity=w; $('w2').style.transform=`scale(${1+0.6*(1-ease(w))+0.025*Math.sin(t*5+1.6)})`;
+    const p=ease(clamp((t-0.35)/1.1));
+    $('p1').textContent='$'+(V[0]*p).toFixed(2);
+    $('p1').style.transform=`scale(${1+0.16*pop(t-1.45,0.35)+0.02*Math.sin(t*3)})`;
+    const head=40+900*ease(clamp(t/1.3)), pts=[];
+    const price=x=>{const u=(x+t*240)/1000; const tri=(f,o)=>2*Math.abs(2*((u*f+o)%1)-1)-1;
+      return __BASE__+(__SLOPE__)*Math.pow(x/940,2)+52*tri(2.3,0.1)+30*tri(5.7,0.4)+14*tri(13.1,0.7);};
+    for(let x=0;x<head;x+=12) pts.push(x+','+price(x).toFixed(1));
+    pts.push(head+','+price(head).toFixed(1));
+    $('line').setAttribute('d','M'+pts.join('L'));
+    $('area').setAttribute('d','M'+pts.join('L')+'L'+head+',1540L0,1540Z');
+    $('head').setAttribute('cx',head); $('head').setAttribute('cy',price(head)); $('head').setAttribute('r',13+4*Math.abs(Math.sin(t*5)));
+    $('stick').style.opacity=0.65+0.35*Math.abs(Math.sin(t*3));
+    document.querySelector('#s1 .logo').style.transform=`translateY(${-60*(1-ease(clamp(t/0.4)))}px)`;
+  }
+  if(s===2||s===3){
+    document.querySelectorAll('#s'+s+' .who').forEach(e=>e.style.transform=`translateY(${9*Math.sin(t*2.2)}px)`);
+  }
+  if(s===2){
+    const x=t-T.t2;
+    V.forEach((v,i)=>{ const n=(v*ease(clamp((x-0.15-i*0.5)/1.0))); $('v'+i).textContent=i===3?(n>0?'+':'')+n.toFixed(1)+'%':'$'+n.toFixed(2); });
+    const hot=x>2.7;
+    $('lastTile').style.borderColor=hot?'#DA874C':'#252A3B';
+    $('lastTile').style.transform=`scale(${1+0.05*pop(x-2.7,0.45)})`;
+  }
+  if(s===3){
+    const x=t-T.t3;
+    [0,1,2].forEach(i=>{ const on=Math.floor((x%1.5)/0.5)===i; $('b'+i).style.transform=`scale(${1+(on?0.09*Math.sin(Math.PI*(x%0.5)/0.5):0)})`; });
+    let k=0; T.a.forEach((v,i)=>{ if(t>=v-0.1) k=i; });
+    document.querySelectorAll('.an').forEach((e,i)=>{ e.style.display=i===k?'flex':'none';
+      e.style.transform=`scale(${1+0.3*(1-ease(clamp((t-T.a[k]+0.1)/0.25)))})`; });
+    const line=$('hl'), len=line.getTotalLength(), q=clamp((t-T.t3-0.1)/3.2);
+    line.style.strokeDasharray=len; line.style.strokeDashoffset=len*(1-q);
+    document.querySelectorAll('.hp').forEach((e,i)=>{ e.style.opacity=clamp((q*4-i)*3+1); });
+    $('hist').style.opacity=t>=T.c[0]?0.35:1;
+    let n=null, since=0;
+    T.c.forEach((c,i)=>{ if(t>=c){ n=3-i; since=t-c; } });
+    $('count').style.opacity=n?1:0; $('count').textContent=n||'';
+    $('count').style.transform=`scale(${1+0.25*(1-ease(clamp(since/0.25)))})`;
+  }
+  if(s===4){
+    const x=t-T.t4;
+    const name=ease(clamp((t-T.name)/0.35)), img=ease(clamp((t-T.name-0.1)/0.4));
+    $('name').style.transform=`translateX(${-1100*(1-name)}px)`;
+    $('img').style.transform=`translateX(${1100*(1-img)}px) scale(${1+0.015*x})`;
+    const c=clamp((t-T.call)/0.35);
+    $('call').style.opacity=c; $('call').style.transform=`scale(${1+0.6*(1-ease(c))})`;
+    $('why').style.opacity=clamp((t-T.call-0.4)/0.3);
+    const a=clamp((t-T.cta)/0.3);
+    const beat=t>T.cta+0.3?Math.abs(Math.sin(Math.PI*(t-T.cta-0.3)/0.7)):0;
+    $('cta').style.opacity=a; $('cta').style.transform=`scale(${a*(1+0.05*beat)+(1-a)*0.7})`;
+  }
+}
+</script>
