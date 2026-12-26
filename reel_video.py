@@ -183,7 +183,7 @@ def uri(data, kind="image/png"):
 
 
 def player_image(sport, verdict):
-    side = {"BUY": "buy", "SELL": "sell"}.get(verdict) or random.choice(["buy", "sell"])
+    side = "sell" if verdict == "SELL" else "buy"                  # a HOLD uses the buy pictures
     im = Image.open(random.choice(sorted(Path(sport, side).glob("*.png")))).convert("RGBA")
     alpha = im.getchannel("A").point(lambda v: 0 if v < 40 else v)
     im.putalpha(alpha)
