@@ -36,7 +36,7 @@ INJURIES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injurie
 
 # name: (on screen line 1, line 2, spoken question). {price} is filled in
 # Each opening: (screen line 1, screen line 2, the question).
-# The voice says "<This Laker + his latest price change>. <question> Stick around to see what our experts would do."
+# The voice says "<This Laker + his latest price change>. <question> Stay tuned to hear what our experts would do."
 # No filler sentence in between, and don't repeat a key word from the first sentence.
 # Add new lines at the END of a group: the record of what has been used goes by position.
 INTROS = {
@@ -465,12 +465,12 @@ def build_script(p, d, posted):
         "sport": SITE, "code": p.get("abbr") or "", "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
         "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{group}{pick}", "kind": kind,
         "history": d["history"],
-        "reuse": [question, "Stick around to see what our experts would do.",        # said word for word again and again
+        "reuse": [question, "Stay tuned to hear what our experts would do.",        # said word for word again and again
                   "Tell us in the comments what you would do.", spoken_call,
                   "Trade your favourite athletes for free at bit fandom dot com."],
         "captions": [(*d["caption"], "accent"), (*cap2, "#2FD17C" if change > 0 else "#E5534B")],
         "lines": {
-            "hook": f"{story} {question} Stick around to see what our experts would do.",
+            "hook": f"{story} {question} Stay tuned to hear what our experts would do.",
             "nums": (f"He's currently valued at {spoken_money(price)}, "
                      + (f"{words(round(abs(gap)))} percent {side}" if round(abs(gap)) else "right on")
                      + f" his season average. His last game was worth {roughly(last, change < 0)}."),
