@@ -64,6 +64,18 @@ jobs:
         run: python reels.py build
         env:
           PREVIEW: ${{ inputs.preview && '1' || '' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      - name: Save the voice lines to reuse
+        if: always()
+        run: |
+          [ -d voice_cache ] || exit 0
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add voice_cache
+          git diff --cached --quiet && exit 0
+          git commit -qm "Saved voice lines"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep 10; done
+          exit 1
       - name: Keep a screenshot if something broke
         if: failure()
         uses: actions/upload-artifact@v4
