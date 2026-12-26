@@ -368,7 +368,8 @@ def hoops_detail(history, stats, matches):
     a1 = f"Last game, {where}, he had {words(pts)} point{'s' if pts != 1 else ''}"
     if result and result.get("home_score") is not None:
         margin = (result["home_score"] - result["away_score"]) * (1 if home else -1)
-        a1 += f", and his side {'won' if margin > 0 else 'lost'} by {words(abs(margin))}."
+        own = nickname(match["teams_home" if home else "teams_away"]["name"])
+        a1 += f", and the {own} {'won' if margin > 0 else 'lost'} by {words(abs(margin))}."
     else:
         a1 += "."
     team = match["teams_home" if home else "teams_away"]["name"]
@@ -464,6 +465,9 @@ def build_script(p, d, posted):
         "sport": SITE, "code": p.get("abbr") or "", "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
         "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{group}{pick}", "kind": kind,
         "history": d["history"],
+        "reuse": [question, "Stick around to see what our experts would do.",        # said word for word again and again
+                  "Tell us in the comments what you would do.", spoken_call,
+                  "Trade your favourite athletes for free at bit fandom dot com."],
         "captions": [(*d["caption"], "accent"), (*cap2, "#2FD17C" if change > 0 else "#E5534B")],
         "lines": {
             "hook": f"{story} {question} Stick around to see what our experts would do.",
