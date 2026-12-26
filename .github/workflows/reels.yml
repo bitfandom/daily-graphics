@@ -1,0 +1,91 @@
+name: Daily Reels
+on:
+  schedule:                     # Melbourne times
+    - cron: "0 5 * * *"         # 5am  BitHoops
+      timezone: "Australia/Melbourne"
+    - cron: "0 20 * * *"        # 8pm  BitHoops
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Preview only (never posts)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency: daily-reels        # one run at a time
+jobs:
+  reel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow numpy soundfile kokoro-onnx sherpa-onnx
+      - run: playwright install --with-deps chromium
+      - run: sudo apt-get install -y ffmpeg
+      - run: npm install --no-save --no-package-lock @fontsource/barlow-condensed@5 @fontsource/inter@5
+      - name: Cache the voice
+        id: voice
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: kokoro-v1.0-whisper-base
+      - name: Download the voice
+        if: steps.voice.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models && cd models
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -fsSLO $base/kokoro-v1.0.onnx
+          curl -fsSLO $base/voices-v1.0.bin
+          curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2 | tar xj
+          rm sherpa-onnx-whisper-base.en/base.en-encoder.onnx sherpa-onnx-whisper-base.en/base.en-decoder.onnx
+      - name: Make the Reel
+        id: build
+        run: python reels.py build
+        env:
+          PREVIEW: ${{ inputs.preview && '1' || '' }}
+      - name: Keep a copy to watch
+        if: steps.build.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: reel_out
+          retention-days: 14
+      - name: Put the video online for Instagram
+        id: media
+        if: steps.build.outputs.post == 'true'
+        run: |
+          # a throwaway branch holding only today's files, so the repository doesn't grow
+          work=$(mktemp -d)
+          cp reel_out/reel.mp4 reel_out/cover.jpg "$work"
+          url="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          cd "$work"
+          git init -q -b media
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Reel files"
+          git push -qf "$url" media
+          echo "base=https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Post the Reel
+        if: steps.build.outputs.post == 'true'
+        run: python reels.py publish
+        env:
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Record what was posted
+        if: always() && steps.build.outputs.post == 'true'
+        run: |
+          [ -f history_reels_bithoops.json ] || exit 0
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add history_reels_bithoops.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Reel posted"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
