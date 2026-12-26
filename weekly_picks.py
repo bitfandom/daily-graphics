@@ -436,7 +436,7 @@ def describe(kind, p, mention_owners):
     """
     used_owners = False
     if kind == "dip":
-        title = random.choice(["Big Stumble", "Bargain Bin", "Sudden Slide"])
+        title = fresh(["Big Stumble", "Bargain Bin", "Sudden Slide"])
         reason = f"{title}, down {abs(p['chg']):.1f}% last game"
         lines = [
             "{last} is currently valued at {price} after a {move} slide last time out. Could be a second-chance window.",
@@ -449,7 +449,7 @@ def describe(kind, p, mention_owners):
             lines = ["Not many have clocked {last} yet. He's currently valued at {price}, still under his {avg} "
                      "season average, and just rose {move}."]
         else:
-            title = random.choice(["Sleeping Giant", "Slow Burner", "Bounce Back"])
+            title = fresh(["Value Play", "On the Rise", "Bounce Back"])
             reason = f"{title}, {(1 - p['price'] / p['avg']) * 100:.0f}% under season average"
             lines = [
                 "Currently valued at {price}, {last} is still under his {avg} season average, "
@@ -465,7 +465,7 @@ def describe(kind, p, mention_owners):
             lines = ["{own} of portfolios hold {last}, who is currently valued at {price}, "
                      "{above} above his {avg} season average."]
         elif p["chg"] > 0:
-            title = random.choice(["Riding High", "Hot Streak", "Flying High"])
+            title = fresh(["Riding High", "Fresh Spike", "Running Hot"])
             lines = [
                 "Currently valued at {price}, {last} is sitting {above} above his {avg} season average. Is this the peak?",
                 "The glow-up is real: {last} is up {move} to {price}, {above} over his {avg} season average.",
@@ -473,7 +473,7 @@ def describe(kind, p, mention_owners):
                 "Worth a think.",
             ]
         else:
-            title = random.choice(["Cooling Off", "Premium Tag", "Lofty Price"])
+            title = fresh(["Cooling Off", "Premium Tag", "Lofty Price"])
             lines = [
                 "{last} is currently valued at {price}, which is still {above} above his {avg} season average.",
                 "At a current value of {price}, {last} sits {above} higher than his {avg} season average.",
