@@ -144,8 +144,16 @@ def fetch_player(page, store, name):
     for table in ("player_value_history", "player_match_stats"):
         store.pop(table, None)
     page.goto("https://bithoops.com/market", wait_until="domcontentloaded")
-    page.get_by_role("cell", name=name, exact=True).first.click(timeout=40000)
-    page.wait_for_timeout(8000)
+    cell = page.get_by_role("cell", name=name, exact=True).first
+    cell.wait_for(timeout=40000)
+    page.wait_for_timeout(3000)
+    # send the click straight to the row, so a welcome popup over the table can't block it
+    cell.dispatch_event("click")
+    for _ in range(30):
+        if store.get("player_value_history") and store.get("player_match_stats"):
+            break
+        page.wait_for_timeout(1000)
+    page.wait_for_timeout(2000)
     history = [h for h in store.get("player_value_history", []) if h.get("match_date")]
     stats = [s for s in store.get("player_match_stats", []) if s.get("matches")]
     history.sort(key=lambda h: h["match_date"])
@@ -412,8 +420,12 @@ def build():
             games = team_games(p, matches)
             if not games or p["day"] != games[-1]["match_date"][:10]:
                 continue                     # sat out the team's latest game
-            history, stats = fetch_player(page, store, p["name"])
             tried += 1
+            try:
+                history, stats = fetch_player(page, store, p["name"])
+            except Exception as error:              # try someone else
+                print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
+                history, stats = [], []
             if len(history) >= 4 and stats and history[-1]["match_date"][:10] == p["day"]:
                 script = build_script(p, history, stats, matches, posted, slot)
                 chosen = (p, script)
@@ -423,8 +435,11 @@ def build():
                 break
             if tried >= 8:
                 break
+        if not chosen:
+            page.screenshot(path="bithoops_reels.png")
         browser.close()
     if not chosen:
+        print(f"Candidates: {len(pool)}, players opened: {tried}")
         raise SystemExit("No suitable player found, so nothing was made")
 
     p, script = chosen
