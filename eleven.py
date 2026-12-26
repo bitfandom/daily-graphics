@@ -15,7 +15,7 @@ import speech_check
 SR = 24000
 MODEL = "eleven_v3"                       # Zane: v3 only, never another ElevenLabs model
 VOICES = {"bithoops": "AIJ0ViCZ83NSXLNIERjD", "bitfutbol": "j9jfwdrw7BRfcR43Qohk"}
-APPROVED = set()                          # add a sport here once its preview sounds right; until then previews only
+APPROVED = {"bithoops"}                        # add a sport here once its preview sounds right; until then previews only
 TAGS = {"hook": "[excited, faster] "}     # the opening only
 PLAIN = "[confident, faster] "             # every other line shares one direction, so the voice stays the same
 TOP_PITCH = {"bithoops": 145}              # Hz: a take pitched above this sounds like a different voice
