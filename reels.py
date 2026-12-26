@@ -1,4 +1,4 @@
-"""The BitHoops mystery player Reel, from live data to Instagram.
+"""The mystery player Reels, from live data to Instagram. SPORT is bithoops, bitfooty or bitfutbol.
 
     python reels.py build     pick a player and make the video, cover and caption in reel_out/
     python reels.py publish   post what build made (the files must already be online)
@@ -20,15 +20,18 @@ from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 
 import post_story
+import reel_sports
 
-SITE = "bithoops"
+SITE = os.environ.get("SPORT") or "bithoops"
 MELBOURNE = ZoneInfo("Australia/Melbourne")
-AUTO_FROM = date(2027, 1, 4)        # scheduled runs are previews only before this date
+AUTO_FROM = date(2026, 12, 26)       # scheduled runs are previews only before this date
 REST_DAYS = 28                      # nobody appears twice in 4 weeks, Reel or carousel
 MIN_PRICE, MIN_GAMES = 8.0, 5
 OUT = Path("reel_out")
 HISTORY = Path(f"history_reels_{SITE}.json")
-CAROUSELS = Path("history.json")
+CAROUSELS = Path("history.json" if SITE == "bithoops" else f"history_{SITE}.json")
+# Sports that may post by themselves. BitFutbol isn't live yet: add "bitfutbol" here when it is
+LIVE = {"bithoops", "bitfooty"}
 INJURIES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
 
 # name: (on screen line 1, line 2, spoken question). {price} is filled in
@@ -78,7 +81,8 @@ INTROS = {
         ('Would you', 'wait and see?', 'No obvious answer on this one. Would you wait and see on this player?'),
     ],
 }
-POSITIONS = {"PG": "GUARD", "SG": "GUARD", "G": "GUARD", "SF": "FORWARD", "PF": "FORWARD", "F": "FORWARD",
+POSITIONS = {"MID": "MIDFIELDER", "DEF": "DEFENDER", "FWD": "FORWARD", "RUCK": "RUCKMAN", "RUC": "RUCKMAN",
+             "GK": "GOALKEEPER", "ATT": "FORWARD", "PG": "GUARD", "SG": "GUARD", "G": "GUARD", "SF": "FORWARD", "PF": "FORWARD", "F": "FORWARD",
              "C": "CENTRE"}
 
 ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
@@ -270,20 +274,8 @@ def nickname(full):
     return "Trail Blazers" if full.endswith("Trail Blazers") else full.split()[-1]
 
 
-def build_script(p, history, stats, matches, posted, slot):
-    values = [float(h["value"]) for h in history]
-    changes = [float(h["pct_change"] or 0) for h in history]
-    price, avg, change = p["price"], p["avg"], changes[-1]
-    call = verdict(price, avg, changes)
-    kind = situation(price, avg, change)
-
-    used = [x["intro"] for x in posted]
-    options = list(range(len(INTROS[kind])))
-    age = lambda i: max((n for n, x in enumerate(used) if x == f"{kind}{i}"), default=-1)
-    pick = min(options, key=lambda i: (age(i), random.random()))
-    top, bottom, question = INTROS[kind][pick]
-    screen = (top, bottom.format(price=f"${price:.2f}"))
-
+def hoops_detail(history, stats, matches):
+    """What the script needs, from the BitHoops data."""
     game = stats[-1]
     match = game["matches"]
     home = game["team_id"] == match["home_team_id"]
@@ -299,6 +291,38 @@ def build_script(p, history, stats, matches, posted, slot):
         a1 += f", and his side {'won' if margin > 0 else 'lost'} by {words(abs(margin))}."
     else:
         a1 += "."
+    team = match["teams_home" if home else "teams_away"]["name"]
+    return {"changes": [float(h["pct_change"] or 0) for h in history], "a1": a1,
+            "last": float(history[-1]["performance_value"]), "team": nickname(team),
+            "history": [(f"{date.fromisoformat(h['match_date'][:10]):%-d %b}", float(h["value"])) for h in history[-5:]],
+            "caption": (f"{pts} points", f"{'vs' if home else 'at'} the {opponent}")}
+
+
+def panel_detail(p, detail):
+    """What the script needs, from a BitFooty or BitFutbol player panel."""
+    lines = reel_sports.last_game_lines(SITE, detail["games"][0][0], detail["stats"], words)
+    team = (reel_sports.AFL if SITE == "bitfooty" else reel_sports.EPL).get(p["abbr"])
+    values = [v for _, v in detail["history"]]
+    if not lines or not team or len(values) < 4 or abs(values[-1] - p["price"]) > 0.02:
+        return None
+    changes = [(b - a) / abs(a) * 100 if a else 0.0 for a, b in zip(values, values[1:])]
+    changes[-1] = p["chg"]                       # the site's own figure for the latest move
+    return {"changes": changes, "a1": lines[0], "caption": (lines[1], lines[2]), "last": detail["games"][0][1],
+            "team": team, "history": detail["history"][-5:]}
+
+
+def build_script(p, d, posted):
+    changes = d["changes"]
+    price, avg, change = p["price"], p["avg"], changes[-1]
+    call = verdict(price, avg, changes)
+    kind = situation(price, avg, change)
+
+    used = [x["intro"] for x in posted]
+    options = list(range(len(INTROS[kind])))
+    age = lambda i: max((n for n, x in enumerate(used) if x == f"{kind}{i}"), default=-1)
+    pick = min(options, key=lambda i: (age(i), random.random()))
+    top, bottom, question = INTROS[kind][pick]
+    screen = (top, bottom.format(price=f"${price:.2f}"))
 
     before = changes[:-1]
     run = 0
@@ -307,6 +331,8 @@ def build_script(p, history, stats, matches, posted, slot):
             break
         run += 1
     moved = f"His price {'jumped' if change > 0 else 'fell'} {words(round(abs(change)))} percent"
+    if not round(change):
+        moved = "His price didn't move"
     if change < 0 and len(changes) >= 3 and all(c < 0 for c in changes[-3:]):
         a2, cap2 = moved + ". That's three falls in a row.", ("3 falls", "in a row")
     elif change > 0 and run >= 3 and before[-1] < 0:
@@ -333,22 +359,19 @@ def build_script(p, history, stats, matches, posted, slot):
     position = re.split(r"[/, -]", p.get("position") or "")[0].upper()
     position = POSITIONS.get(position, position)
     by_position = by_position and bool(position)
-    team = (p.get("teams") or {}).get("name") or match["teams_home" if home else "teams_away"]["name"]
-    clue = (f"POSITION: {position}" if by_position
-            else f"TEAM: {nickname(team).upper()}")
+    clue = f"POSITION: {position}" if by_position else f"TEAM: {d['team'].upper()}"
 
-    last = float(history[-1]["performance_value"])
+    last = d["last"]
     return {
-        "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
+        "sport": SITE, "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
         "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{kind}{pick}",
-        "history": [(f"{date.fromisoformat(h['match_date'][:10]):%-d %b}", float(h["value"])) for h in history[-5:]],
-        "captions": [(f"{pts} points", f"{'vs' if home else 'at'} the {opponent}", "#DA874C"),
-                     (*cap2, "#2FD17C" if change > 0 else "#E5534B")],
+        "history": d["history"],
+        "captions": [(*d["caption"], "accent"), (*cap2, "#2FD17C" if change > 0 else "#E5534B")],
         "lines": {
             "hook": f"{question} Stick around to see what our experts would do.",
             "nums": (f"He's {spoken_money(price)}, {words(round(abs(gap)))} percent {side} his season average "
                      f"of {spoken_money(avg)}. His last game was worth {spoken_money(last)}."),
-            "a1": a1, "a2": a2,
+            "a1": d["a1"], "a2": a2,
             "tell": "Tell us in the comments what you would do.",
             "who": f"It's {p['name']}.",
             "call": spoken_call,
@@ -373,7 +396,7 @@ def post_caption(kind):
 
 def slot_now():
     now = datetime.now(MELBOURNE)
-    return now.date(), "am" if now.hour < 14 else "pm"
+    return now.date(), "am" if now.hour < (18 if SITE == "bitfutbol" else 14) else "pm"
 
 
 def output(**values):
@@ -382,15 +405,106 @@ def output(**values):
             f.writelines(f"{k}={v}\n" for k, v in values.items())
 
 
+def choose(players_found, open_player, posted):
+    """Try strong candidates until one has everything a script needs, favouring a different verdict."""
+    players_found.sort(key=interest, reverse=True)
+    top = players_found[:40]
+    random.shuffle(top)
+    previous = posted[-1]["verdict"] if posted else None
+    chosen, tried = None, 0
+    for p in top:
+        try:
+            detail = open_player(p)
+        except Exception as error:                      # try someone else
+            print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
+            detail = False
+        if detail is None:
+            continue                                    # ruled out without opening him
+        tried += 1
+        if detail:
+            script = build_script(p, detail, posted)
+            chosen = (p, script)
+            if script["verdict"] != previous:
+                break
+        if (tried >= 4 and chosen) or tried >= 10:
+            break
+    if not chosen:
+        print(f"Candidates: {len(players_found)}, players opened: {tried}")
+    return chosen
+
+
+def pick_hoops(browser, preview, today, posted):
+    page, store, players, summaries, matches = fetch_league(browser)
+    finished = [m["match_date"] for m in matches if m.get("home_score") is not None]
+    upcoming = [m["match_date"] for m in matches if m.get("status") == "upcoming"
+                and today - timedelta(days=1) <= date.fromisoformat(m["match_date"][:10]) <= today + timedelta(days=21)]
+    if not preview and (not finished or (today - date.fromisoformat(max(finished)[:10])).days > 4 or not upcoming):
+        print("No games lately or coming up, so nothing to post")
+        return None
+    pool = candidates(players, summaries, resting(today), injured(), busy_teams(matches))
+
+    def open_player(p):
+        games = team_games(p, matches)
+        if not games or p["day"] != games[-1]["match_date"][:10]:
+            return None                                 # sat out the team's latest game
+        history, stats = fetch_player(page, store, p["name"])
+        if len(history) >= 4 and stats and history[-1]["match_date"][:10] == p["day"]:
+            return hoops_detail(history, stats, matches)
+        return False
+
+    chosen = choose(pool, open_player, posted)
+    if not chosen:
+        page.screenshot(path=f"{SITE}_reels.png")
+        raise SystemExit("No suitable player found, so nothing was made")
+    return chosen
+
+
+def pick_panel(browser, preview, today, posted):
+    page, store, table = reel_sports.fetch_market(browser, SITE)
+    if not preview and store["settings"].get("trading_disabled"):
+        print("Trading is switched off on the site, so prices aren't moving. Nothing to post")
+        return None
+    used, hurt = resting(today), reel_sports.injured(browser, SITE, plain)
+    names_used = {plain(x["name"]) for x in posted if (today - date.fromisoformat(x["at"])).days < REST_DAYS}
+    pool = [p for p in reel_sports.players_from(SITE, store, table)
+            if p["price"] >= MIN_PRICE and p["price"] != 10.0 and p["id"] not in used
+            and plain(p["name"]) not in names_used and not hurt(p["name"])]
+
+    def open_player(p):
+        detail = reel_sports.fetch_player(page, SITE, p["name"])
+        if not detail or len(detail["games"]) < MIN_GAMES:
+            return False
+        if not preview and not reel_sports.played_last(SITE, p, detail, store, today):
+            return False
+        return panel_detail(p, detail) or False
+
+    chosen = choose(pool, open_player, posted)
+    if not chosen:
+        if not preview:                                 # normal between rounds and off season
+            print("Nobody has a fresh enough game, so nothing to post")
+            return None
+        page.screenshot(path=f"{SITE}_reels.png")
+        raise SystemExit("No suitable player found, so nothing was made")
+    return chosen
+
+
 def build():
     import reel_video
     import weekly_picks
     output(ready="false", post="false")
     preview = bool(os.environ.get("PREVIEW"))
+    scheduled = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
     today, slot = slot_now()
     posted = load(HISTORY, [])
+    launch = weekly_picks.LAUNCH.get(SITE)
+    if not preview and (SITE not in LIVE or (launch and today < launch)):
+        if scheduled:
+            print(f"{SITE} isn't posting yet")
+            return
+        print(f"{SITE} isn't posting yet, so this is a preview")
+        preview = True
     if not preview:
-        if today < AUTO_FROM and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        if today < AUTO_FROM and scheduled:
             preview = True
         elif any(x["at"] == today.isoformat() and x["slot"] == slot for x in posted):
             print("This slot has already been posted")
@@ -401,46 +515,10 @@ def build():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        page, store, players, summaries, matches = fetch_league(browser)
-        finished = [m["match_date"] for m in matches if m.get("home_score") is not None]
-        upcoming = [m["match_date"] for m in matches if m.get("status") == "upcoming"
-                    and today - timedelta(days=1) <= date.fromisoformat(m["match_date"][:10]) <= today + timedelta(days=21)]
-        if not finished or (today - date.fromisoformat(max(finished)[:10])).days > 4 or not upcoming:
-            if not preview:
-                print("No games lately or coming up, so nothing to post")
-                return
-        pool = candidates(players, summaries, resting(today), injured(), busy_teams(matches))
-        pool.sort(key=interest, reverse=True)
-        top = pool[:40]
-        random.shuffle(top)
-        previous = posted[-1]["verdict"] if posted else None
-        chosen = None
-        tried = 0
-        for p in top:
-            games = team_games(p, matches)
-            if not games or p["day"] != games[-1]["match_date"][:10]:
-                continue                     # sat out the team's latest game
-            tried += 1
-            try:
-                history, stats = fetch_player(page, store, p["name"])
-            except Exception as error:              # try someone else
-                print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
-                history, stats = [], []
-            if len(history) >= 4 and stats and history[-1]["match_date"][:10] == p["day"]:
-                script = build_script(p, history, stats, matches, posted, slot)
-                chosen = (p, script)
-                if script["verdict"] != previous:        # keep the verdicts varied
-                    break
-            if tried >= 4 and chosen:
-                break
-            if tried >= 8:
-                break
-        if not chosen:
-            page.screenshot(path="bithoops_reels.png")
+        chosen = (pick_hoops if SITE == "bithoops" else pick_panel)(browser, preview, today, posted)
         browser.close()
     if not chosen:
-        print(f"Candidates: {len(pool)}, players opened: {tried}")
-        raise SystemExit("No suitable player found, so nothing was made")
+        return
 
     p, script = chosen
     OUT.mkdir(exist_ok=True)
