@@ -270,7 +270,7 @@ DESCRIPTORS.update({                                                            
 
 
 def descriptor(team):
-    return DESCRIPTORS.get(team, f"{team} man")          # not "player": the question already says it
+    return DESCRIPTORS.get(team, f"{team} player")          # not "player": the question already says it
 
 
 def chart_story(history, team):
@@ -391,14 +391,16 @@ def panel_detail(p, detail):
             "team": team, "history": detail["history"][-5:]}
 
 
-def roughly(value):
+def roughly(value, poor=False):
     """"over twenty five dollars": the exact figure is on screen, so it isn't read out."""
     if value < 0:
         return "less than nothing"
     if value < 1:
         return "less than a dollar"
-    whole = int(value)
+    whole = int(value) + 1 if poor else int(value)          # a bad game is rounded up: "under ten dollars"
     money = f"{words(whole)} dollar{'s' if whole != 1 else ''}"
+    if poor:
+        return f"under {money}"
     return money if round(value - whole, 2) == 0 else f"over {money}"
 
 
@@ -467,7 +469,7 @@ def build_script(p, d, posted):
             "hook": f"{story} {question} Stick around to see what our experts would do.",
             "nums": (f"He's currently valued at {spoken_money(price)}, "
                      + (f"{words(round(abs(gap)))} percent {side}" if round(abs(gap)) else "right on")
-                     + f" his season average. His last game was worth {roughly(last)}."),
+                     + f" his season average. His last game was worth {roughly(last, change < 0)}."),
             "a1": d["a1"], "a2": a2,
             "tell": "Tell us in the comments what you would do.",
             "who": f"It's {p['name']}.",
