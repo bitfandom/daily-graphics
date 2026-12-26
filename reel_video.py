@@ -9,6 +9,7 @@ import json
 import random
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -22,17 +23,28 @@ import speech_check
 FPS, SR = 30, 24000
 MODELS = Path("models")                 # downloaded by the workflow
 FONTS_DIR = Path("node_modules/@fontsource")
-# How the voice should say names it gets wrong (surname or full name -> IPA)
-SAY = {"Gobert": "ɡoʊbˈɛɹ", "Antetokounmpo": "ˌɑːntɛtəkˈuːmpoʊ", "Giannis": "jˈɑːnɪs"}
+# How the voice should say names it gets wrong (word -> phonetic spelling). Add a line to fix another
+SAY = {
+    "rebound": "ɹˈiːbaʊnd", "rebounds": "ɹˈiːbaʊndz",
+    "Celtics": "sˈɛltɪks", "76ers": "sˌɛvənti sˈɪksɚz", "Spurs": "spˈɜːɹz",
+    "Antetokounmpo": "ˌɑːntɛtəkˈuːmpoʊ", "Giannis": "jˈɑːnɪs", "Gobert": "ɡoʊbˈɛɹ", "Doncic": "dˈɑːntʃɪtʃ",
+    "Luka": "lˈuːkə", "Jokic": "jˈoʊkɪtʃ", "Vucevic": "vˈuːtʃəvɪtʃ", "Nurkic": "nˈɜːɹkɪtʃ", "Zubac": "zˈuːbæts",
+    "Porzingis": "pɔːɹzˈɪŋɡɪs", "Sengun": "ʃɛŋɡˈuːn", "Siakam": "siˈɑːkæm", "Shai": "ʃˈeɪ",
+    "Gilgeous": "ɡˈɪldʒəs", "Wembanyama": "wˌɛmbənjˈɑːmə", "Valanciunas": "vˌælənsʃˈuːnəs",
+    "Dejounte": "dəʒˈɑːnteɪ", "Jaquez": "hˈɑːkɛz", "Jaime": "hˈaɪmi", "Avdija": "ˈævdiːjə",
+    "Kuminga": "kuːmˈɪŋɡə", "Herro": "hˈɪɹoʊ", "Podziemski": "pɑːdʒˈɛmski", "Edey": "ˈiːdi",
+}
 GREEN, RED = "#2FD17C", "#E5534B"
+ACCENT = {"bithoops": "#DA874C", "bitfooty": "#DA336A", "bitfutbol": "#3BB273"}
 
 
 def say(k, voice, text, speed):
     parts = []                           # one sentence at a time; questions a little slower
     for sentence in re.split(r"(?<=[?.!])\s+", text.strip()):
+        sentence = unicodedata.normalize("NFKD", sentence).encode("ascii", "ignore").decode()   # Doncic, Jokic
         ph = k.tokenizer.phonemize(sentence, "en-us")
         for word, sound in SAY.items():
-            if word in sentence:
+            if re.search(rf"\b{word}\b", sentence):
                 ph = ph.replace(k.tokenizer.phonemize(word, "en-us").strip(" ."), sound)
         a, sr = k.create(ph, voice=voice, speed=speed - (0.08 if sentence.endswith("?") else 0), is_phonemes=True)
         assert sr == SR
@@ -90,9 +102,9 @@ def uri(data, kind="image/png"):
     return f"data:{kind};base64," + base64.b64encode(data).decode()
 
 
-def player_image(verdict):
+def player_image(sport, verdict):
     side = {"BUY": "buy", "SELL": "sell"}.get(verdict) or random.choice(["buy", "sell"])
-    im = Image.open(random.choice(sorted(Path("bithoops", side).glob("*.png")))).convert("RGBA")
+    im = Image.open(random.choice(sorted(Path(sport, side).glob("*.png")))).convert("RGBA")
     alpha = im.getchannel("A").point(lambda v: 0 if v < 40 else v)
     im.putalpha(alpha)
     b = io.BytesIO()
@@ -143,7 +155,7 @@ def history_chart(points):
 
 def captions(pairs):
     out = ""
-    for top, bottom, colour in pairs + [("What would", '<span style="color:#DA874C">you</span> do?', "#fff")]:
+    for top, bottom, colour in pairs + [("What would", '<span style="color:accent">you</span> do?', "#fff")]:
         out += f'<div class="cap big an" style="font-size:88px;top:885px"><div>{top}</div><div style="color:{colour}">{bottom}</div></div>'
     return out
 
@@ -157,8 +169,8 @@ def page(d, t):
     up = d["change"] >= 0
     out = (Path(__file__).parent / "reel_page.html").read_text(encoding="utf-8")
     values = {
-        "FONTS": fonts(), "LOGO": "data:image/png;base64," + g.LOGOS["bithoops"],
-        "FANDOM": "data:image/png;base64," + g.FANDOM_LOGO, "PLAYER": player_image(d["verdict"]),
+        "FONTS": fonts(), "LOGO": "data:image/png;base64," + g.LOGOS[d["sport"]],
+        "FANDOM": "data:image/png;base64," + g.FANDOM_LOGO, "PLAYER": player_image(d["sport"], d["verdict"]),
         "PRICE": f"${d['price']:.2f}", "H1": d["screen"][0], "H2": d["screen"][1], "CLUE": d["clue"],
         "CLUESIZE": str(min(86, int(1500 / len(d["clue"])))), "NAME": name, "NAMESIZE": str(size),
         "VERDICT": d["verdict"], "REASON": html.escape(d["reason"]),
@@ -167,7 +179,12 @@ def page(d, t):
         "HISTORY": history_chart(d["history"]), "CAPTIONS": captions(d["captions"]),
         "T": json.dumps(t), "V": json.dumps([d["price"], d["season"], d["last"], d["change"]]),
     }
-    return re.sub(r"__([A-Z0-9]+)__", lambda m: values[m.group(1)], out)
+    out = re.sub(r"__([A-Z0-9]+)__", lambda m: values[m.group(1)], out)
+    colour = ACCENT[d["sport"]]                       # the page is drawn in BitHoops orange: swap it
+    rgb = ",".join(str(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
+    out = out.replace("color:accent", f"color:{colour}").replace("#DA874C", colour)
+    dim = ",".join(str(int(int(colour[i:i + 2], 16) * 0.45)) for i in (1, 3, 5))    # outer background glow
+    return out.replace("218,135,76", rgb).replace("255,150,70", rgb).replace("120,55,20", dim)
 
 
 def soundtrack(voice, at, t):
