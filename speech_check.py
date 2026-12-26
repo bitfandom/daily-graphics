@@ -23,6 +23,7 @@ def spell(n):
 
 def words(text):
     text = text.lower().replace("favourite", "favorite").replace("\u2019", "'").replace("%", " percent")
+    text = text.replace("sixer", "six er")               # "76er" may come back spelt either way
     text = re.sub(r"\$\s*(\d+)\.(\d\d)", lambda m: f"{m[1]} {int(m[2]) or ''}", text)
     text = re.sub(r"\d+", lambda m: f" {spell(int(m[0]))} " if int(m[0]) < 1000 else m[0], text)
     return [w for w in re.findall(r"[a-z']+", text.replace("-", " ")) if w not in SKIP]
