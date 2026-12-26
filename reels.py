@@ -35,50 +35,67 @@ LIVE = {"bithoops", "bitfooty"}
 INJURIES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
 
 # name: (on screen line 1, line 2, spoken question). {price} is filled in
+# Each opening: (screen line 1, screen line 2, the question).
+# The voice says "<This Laker + his latest price change>. <question> Stick around to see what our experts would do."
+# No filler sentence in between, and don't repeat a key word from the first sentence.
+# Add new lines at the END of a group: the record of what has been used goes by position.
 INTROS = {
     "drop": [
-        ('Would you', 'buy the dip?', "He's dropped sharply since last game. Would you buy the dip on this player?"),
-        ('Should you', 'pounce now?', 'His price just slid. Should you pounce while this player is cheaper?'),
-        ('Would you', 'panic sell?', 'After one bad game, would you panic sell this player?'),
-        ('Should you', 'still hold?', 'He just took a big hit. Should you still hold this player?'),
-        ('Would you', 'back a bounce?', "He's coming off a fall. Would you back this player to bounce back?"),
-        ('Should you', 'cut him loose?', 'He went backwards last game. Should you cut this player loose?'),
-        ('Would you', 'stay loyal?', 'He let his owners down last game. Would you stay loyal to this player?'),
-        ('Would you', 'catch the knife?', 'His value just tumbled. Would you try to catch this player on the way down?'),
+        ("Would you", "buy the dip?", "Would you buy the dip on this player?"),
+        ("Would you", "pounce now?", "Would you pounce on this player?"),
+        ("Would you", "panic sell?", "Would you panic sell this player?"),
+        ("Would you", "still hold?", "Would you keep holding this player?"),
+        ("Would you", "back a bounce?", "Would you bet on this player to bounce?"),
+        ("Would you", "cut him loose?", "Would you cut this player loose?"),
+        ("Would you", "stay loyal?", "Would you stay loyal to this player?"),
+        None,
     ],
     "rise": [
-        ('Should you', 'chase the pump?', 'He just had a big rise. Should you chase the pump on this player?'),
-        ('Would you', 'ride the wave?', 'He just shot up. Would you ride the wave with this player?'),
-        ('Should you', 'take the profit?', 'His price just jumped. Should you take the profit on this player?'),
-        ('Should you', 'believe the hype?', 'Everyone loves a big night. Should you believe the hype around this player?'),
-        ('Would you', 'jump on?', 'His price is climbing. Would you jump on this player now?'),
-        ('Should you', 'trust it?', 'He just had a monster game. Should you trust this player?'),
-        ('Would you', 'hop on?', 'The bandwagon is filling up. Would you hop on this player?'),
-        ('Should you', 'lock it in?', "He's just made his owners money. Should you lock in the profit on this player?"),
+        ("Would you", "chase the pump?", "Would you chase the pump on this player?"),
+        ("Would you", "ride the wave?", "Would you ride the wave with this player?"),
+        ("Would you", "take the profit?", "Would you take the profit on this player?"),
+        ("Would you", "believe the hype?", "Would you believe the hype around this player?"),
+        None,
+        ("Would you", "trust it?", "Would you trust this player?"),
+        None,
+        ("Would you", "lock it in?", "Would you lock in the profit on this player?"),
     ],
     "cheap": [
-        ('Would you', 'grab him?', "He's going for less than usual. Would you grab this player?"),
-        ('Would you', 'call this a steal?', 'He looks cheap on paper. Would you call this player a steal?'),
-        ('Should you', 'back him?', "He's priced below his average. Should you back this player?"),
-        ('Would you', 'get in early?', "He's still below his usual level. Would you get in early on this player?"),
-        ('Should you', 'sneak him in?', "He's under his season average. Should you sneak this player into your team?"),
-        ('Would you', 'take the risk?', "He's cheaper than usual, but is there a reason? Would you take a risk on this player?"),
-        ('Should you', 'load up?', "He's sitting below his season average. Should you load up on this player now?"),
+        ("Would you", "grab him?", "Would you grab this player?"),
+        ("Would you", "call this a steal?", "Would you call this player a steal?"),
+        ("Would you", "back him?", "Would you back this player?"),
+        ("Would you", "get in early?", "Would you get in early on this player?"),
+        ("Would you", "sneak him in?", "Would you sneak this player into your portfolio?"),
+        ("Would you", "take the risk?", "Would you take a risk on this player?"),
+        ("Would you", "go big?", "Would you go big on this player?"),
     ],
     "high": [
-        ('Would you', 'pay {price}?', "He's priced well above his season average. Would you pay that much for this player?"),
-        ('Should you', 'buy high?', 'His price is flying high. Should you really buy this player now?'),
-        ('Would you', 'sell at the peak?', "He's sitting above his usual level. Would you sell this player at the peak?"),
-        ('Would you', 'cash out?', 'His owners are sitting pretty. Would you cash out on this player?'),
-        ('Should you', 'trust him?', "He's well above his average. Should you trust this player to stay there?"),
-        ('Should you', 'avoid him?', 'He looks expensive right now. Should you avoid this player?'),
-        ('Would you', 'call him overpriced?', 'He costs more than usual right now. Would you call this player overpriced?'),
+        ("Would you", "pay that?", "Would you pay that much for this player?"),
+        ("Would you", "buy high?", "Would you buy this player?"),
+        ("Is this", "the peak?", "Is this the peak for this player?"),
+        ("Would you", "cash out?", "Would you cash out on this player?"),
+        ("Would you", "trust him?", "Would you trust this player to hold his value?"),
+        ("Would you", "avoid him?", "Would you avoid this player?"),
+        ("Would you", "call him overvalued?", "Would you call this player overvalued?"),
     ],
     "flat": [
-        ('Should he', 'make your team?', 'This one is a tough call. Should this player make your team?'),
-        ('Would you', 'keep him?', 'Not much between buying and selling here. Would you keep this player?'),
-        ('Should you', 'make a move?', 'His price is near his average. Should you make a move on this player?'),
-        ('Would you', 'wait and see?', 'No obvious answer on this one. Would you wait and see on this player?'),
+        ("Would you", "add him?", "Would this player make your portfolio?"),
+        ("Would you", "keep him?", "Would you keep this player?"),
+        ("Would you", "make a move?", "Would you act on this player?"),
+        None,
+        ("Would you", "sit tight?", "Would you sit tight with this player?"),
+        ("Would you", "make the call?", "Would you buy or sell this player?"),
+    ],
+    # true of anyone: used when a player's own groups have all been used this week
+    "any": [
+        None,
+        ("Would you", "own him?", "Would you own this player?"),
+        ("Would you", "trust him?", "Would you trust this player with your money?"),
+        ("Would you", "make your move?", "Would you make a move on this player?"),
+        ("Would you", "buy in?", "Would you buy into this player?"),
+        ("Would you", "stick or twist?", "Would you stick or twist on this player?"),
+        ("Would you", "take him on?", "Would you take a chance on this player?"),
+        None,
     ],
 }
 POSITIONS = {"MID": "MIDFIELDER", "DEF": "DEFENDER", "FWD": "FORWARD", "RUCK": "RUCKMAN", "RUC": "RUCKMAN",
@@ -236,6 +253,69 @@ def situation(price, avg, change):
     return "flat"
 
 
+# what to call a player from each team without naming him. Teams not listed become "<team> player"
+DESCRIPTORS = {name + "s": name for name in (
+    "Hawk", "Celtic", "Net", "Hornet", "Bull", "Cavalier", "Maverick", "Nugget", "Piston", "Warrior", "Rocket",
+    "Pacer", "Clipper", "Laker", "Buck", "Timberwolve", "Pelican", "Knick", "76er", "Sun", "Trail Blazer", "King",
+    "Spur", "Raptor", "Wizard",                                                                       # NBA
+    "Crow", "Lion", "Blue", "Magpie", "Bomber", "Docker", "Cat", "Giant", "Demon", "Kangaroo", "Tiger", "Saint",
+    "Swan", "Eagle", "Bulldog")}                                                                      # AFL
+DESCRIPTORS.update({"Grizzlies": "Grizzly", "Timberwolves": "Timberwolf"})
+DESCRIPTORS.update({                                                                  # Premier League
+    "Arsenal": "Gunner", "Aston Villa": "Villan", "Bournemouth": "Cherry", "Brentford": "Bee", "Brighton": "Seagull",
+    "Chelsea": "Blue", "Coventry": "Sky Blue", "Crystal Palace": "Eagle", "Everton": "Toffee", "Fulham": "Cottager",
+    "Hull": "Tiger", "Ipswich": "Tractor Boy", "Leeds": "Peacock", "Liverpool": "Red", "Manchester City": "Citizen",
+    "Manchester United": "Red Devil", "Newcastle": "Magpie", "Nottingham Forest": "Tricky Tree",
+    "Sunderland": "Black Cat", "Tottenham": "Spur"})
+
+
+def descriptor(team):
+    return DESCRIPTORS.get(team, f"{team} man")          # not "player": the question already says it
+
+
+def chart_story(history, team):
+    """What the price chart shows, naming the team as a clue, e.g.
+    "This Laker just shot up twenty four percent in price over his last two games."
+    Returns the sentence and how many games it covers."""
+    who = f"This {descriptor(team)}"
+    values = [float(v) for _, v in history]
+    steps = [b - a for a, b in zip(values, values[1:])]
+    if not steps:
+        return f"{who} is on the move.", 0
+    run = 0
+    for step in reversed(steps):
+        if not step or (step > 0) != (steps[-1] > 0):
+            break
+        run += 1
+    percent = round(abs(values[-1] / values[-1 - run] - 1) * 100) if run else 0
+    if not percent:
+        flat = 1                          # how many games it has stayed within 2% of today's price
+        while flat < len(steps) and abs(values[-2 - flat] - values[-1]) <= 0.02 * abs(values[-1]):
+            flat += 1
+        span = "game" if flat == 1 else f"{words(flat)} games"
+        return f"{who} has barely moved in price in his last {span}.", 1
+    if steps[-1] > 0:
+        moved = "shot up" if percent >= 10 else "climbed"
+    else:
+        moved = "dropped" if percent >= 10 else "slipped"
+    if run == 1:
+        return f"{who} just {moved} {words(percent)} percent in price.", run
+    return f"{who} has {moved} {words(percent)} percent in price over {words(run)} games.", run
+
+
+def choose_intro(kind, price, avg, posted, today):
+    """An opening not used on this sport in the last seven days."""
+    recent = {x["intro"] for x in posted if (today - date.fromisoformat(x["at"])).days < 7}
+    extra = ["high"] if price > 1.15 * avg else ["cheap"] if price < 0.9 * avg else []
+    for groups in ([kind], extra, ["any"]):
+        free = [(g, i) for g in groups for i, line in enumerate(INTROS[g]) if line and f"{g}{i}" not in recent]
+        if free:
+            used = [x["intro"] for x in posted]
+            age = lambda o: max((n for n, x in enumerate(used) if x == f"{o[0]}{o[1]}"), default=-1)
+            return min(free, key=lambda o: (age(o), random.random()))
+    raise SystemExit("Every opening has been used this week: add more lines to INTROS")
+
+
 def candidates(players, summaries, used, hurt, busy):
     season = max(s["season"] for s in summaries)
     stats = {s["player_id"]: s for s in summaries if s["season"] == season}
@@ -311,18 +391,27 @@ def panel_detail(p, detail):
             "team": team, "history": detail["history"][-5:]}
 
 
+def roughly(value):
+    """"over twenty five dollars": the exact figure is on screen, so it isn't read out."""
+    if value < 0:
+        return "less than nothing"
+    if value < 1:
+        return "less than a dollar"
+    whole = int(value)
+    money = f"{words(whole)} dollar{'s' if whole != 1 else ''}"
+    return money if round(value - whole, 2) == 0 else f"over {money}"
+
+
 def build_script(p, d, posted):
     changes = d["changes"]
     price, avg, change = p["price"], p["avg"], changes[-1]
     call = verdict(price, avg, changes)
     kind = situation(price, avg, change)
 
-    used = [x["intro"] for x in posted]
-    options = list(range(len(INTROS[kind])))
-    age = lambda i: max((n for n, x in enumerate(used) if x == f"{kind}{i}"), default=-1)
-    pick = min(options, key=lambda i: (age(i), random.random()))
-    top, bottom, question = INTROS[kind][pick]
-    screen = (top, bottom.format(price=f"${price:.2f}"))
+    group, pick = choose_intro(kind, price, avg, posted, slot_now()[0])
+    top, bottom, question = INTROS[group][pick]
+    screen = (top, bottom)
+    story, covered = chart_story(d["history"], d["team"])
 
     before = changes[:-1]
     run = 0
@@ -333,7 +422,16 @@ def build_script(p, d, posted):
     moved = f"His price {'jumped' if change > 0 else 'fell'} {words(round(abs(change)))} percent"
     if not round(change):
         moved = "His price didn't move"
-    if change < 0 and len(changes) >= 3 and all(c < 0 for c in changes[-3:]):
+    if covered == 1:                       # the opening already gave the last move: add something new
+        if change > 0 and run >= 3 and before[-1] < 0:
+            moved = f"That jump came after {words(run)} straight falls"
+        elif before and round(before[-1]):
+            moved = f"The game before, his price {'rose' if before[-1] > 0 else 'fell'} {words(round(abs(before[-1])))} percent"
+        else:
+            moved = "Keep an eye on that"
+    if covered == 1 and change > 0 and run >= 3 and before[-1] < 0:
+        a2, cap2 = moved + ".", (f"{run} falls", f"then up {change:.0f}%")
+    elif change < 0 and len(changes) >= 3 and all(c < 0 for c in changes[-3:]):
         a2, cap2 = moved + ". That's three falls in a row.", ("3 falls", "in a row")
     elif change > 0 and run >= 3 and before[-1] < 0:
         a2, cap2 = moved + f", after {words(run)} straight falls.", (f"{run} falls", f"then up {change:.0f}%")
@@ -347,7 +445,7 @@ def build_script(p, d, posted):
         cap2 = ("Price", f"{'up' if change > 0 else 'down'} {abs(change):.1f}%")
 
     gap = (price / avg - 1) * 100
-    side = "above" if gap >= 0 else "below"
+    side = "over" if gap >= 0 else "under"
     reason = f"{abs(gap):.0f}% {side} his season average."
     reason += {"BUY": " Buy.", "SELL": " Take the profit.", "HOLD": " Sit tight."}[call]
     if kind == "drop" and call == "BUY":
@@ -355,22 +453,21 @@ def build_script(p, d, posted):
     spoken_call = {"BUY": "Our experts would buy.", "SELL": "Our experts would sell.",
                    "HOLD": "Our experts would hold."}[call]
 
-    by_position = len(posted) % 2 == 0
+    # the opening names his team, so the clue is always his position
     position = re.split(r"[/, -]", p.get("position") or "")[0].upper()
-    position = POSITIONS.get(position, position)
-    by_position = by_position and bool(position)
-    clue = f"POSITION: {position}" if by_position else f"TEAM: {d['team'].upper()}"
+    clue = f"POSITION: {POSITIONS.get(position, position)}"
 
     last = d["last"]
     return {
-        "sport": SITE, "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
-        "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{kind}{pick}",
+        "sport": SITE, "code": p.get("abbr") or "", "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
+        "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{group}{pick}", "kind": kind,
         "history": d["history"],
         "captions": [(*d["caption"], "accent"), (*cap2, "#2FD17C" if change > 0 else "#E5534B")],
         "lines": {
-            "hook": f"{question} Stick around to see what our experts would do.",
-            "nums": (f"He's {spoken_money(price)}, {words(round(abs(gap)))} percent {side} his season average "
-                     f"of {spoken_money(avg)}. His last game was worth {spoken_money(last)}."),
+            "hook": f"{story} {question} Stick around to see what our experts would do.",
+            "nums": (f"He's currently valued at {spoken_money(price)}, "
+                     + (f"{words(round(abs(gap)))} percent {side}" if round(abs(gap)) else "right on")
+                     + f" his season average. His last game was worth {roughly(last)}."),
             "a1": d["a1"], "a2": a2,
             "tell": "Tell us in the comments what you would do.",
             "who": f"It's {p['name']}.",
@@ -407,6 +504,7 @@ def output(**values):
 
 def choose(players_found, open_player, posted):
     """Try strong candidates until one has everything a script needs, favouring a different verdict."""
+    players_found = [p for p in players_found if p.get("position")]      # the clue needs one
     players_found.sort(key=interest, reverse=True)
     top = players_found[:40]
     random.shuffle(top)
@@ -523,7 +621,7 @@ def build():
     p, script = chosen
     OUT.mkdir(exist_ok=True)
     seconds = reel_video.make(script, OUT / "reel.mp4", OUT / "cover.jpg")
-    (OUT / "caption.txt").write_text(post_caption(script["intro"].rstrip("0123456789")), encoding="utf-8")
+    (OUT / "caption.txt").write_text(post_caption(script["kind"]), encoding="utf-8")
     info = {"at": today.isoformat(), "slot": slot, "id": p["id"], "name": p["name"],
             "verdict": script["verdict"], "intro": script["intro"]}
     (OUT / "info.json").write_text(json.dumps({**info, "lines": script["lines"]}, indent=2, ensure_ascii=False),
