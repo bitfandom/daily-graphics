@@ -79,6 +79,8 @@ def build(site):
         print(f"{site}: the season has finished, nothing to do")
         return
     folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.jpg"):        # an earlier run's slides can have other names
+        old.unlink()
     for slide in sorted(Path(".").glob(f"{site}_slide*.jpg")):
         shutil.move(str(slide), folder / slide.name)
     shutil.move(f"caption_{site}.txt", folder / "caption.txt")
