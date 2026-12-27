@@ -53,7 +53,11 @@ def channels():
 def youtube_title(caption):
     """The caption's first line never names the mystery player."""
     first = caption.strip().split("\n")[0].replace("<", "").replace(">", "")
-    title = f"Buy, sell or hold? {first}"
+    try:
+        story = json.loads((OUT / "info.json").read_text(encoding="utf-8")).get("format") == "story"
+    except (OSError, ValueError):
+        story = False
+    title = first if story else f"Buy, sell or hold? {first}"       # the story's opening line is its own hook
     if len(title) > 100:
         title = title[:100].rsplit(" ", 1)[0]
     return title
