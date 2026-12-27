@@ -654,8 +654,8 @@ def build():
     if not preview:
         if today < AUTO_FROM and scheduled:
             preview = True
-        elif any(x["at"] == today.isoformat() and x["slot"] == slot for x in posted):
-            print("This slot has already been posted")
+        elif any(x["at"] == today.isoformat() for x in posted):   # one Reel a day
+            print("Today's Reel has already been posted")
             return
     if not preview and not weekly_picks.month_open(SITE, today):
         print("Off season")
