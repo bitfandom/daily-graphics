@@ -89,6 +89,21 @@ def detail(p, history, stats):
 
 # ---------- the words ----------
 
+def retold(story):
+    """Every second telling of a story opens differently and moves differently."""
+    again = story.get("told", 0) % 2 == 1
+    return {**story, **(story.get("again", {}) if again else {}), "alt": again}
+
+
+# the fixed lines: the first telling, then the second
+PRICE = ("Because on Bit Hoops, he has a share price.", "And on Bit Hoops, you can own a piece of him.")
+GUESS = ("Have you figured out who we're talking about?", "Think you know who he is?")
+EXPERTS = ("So what do our Bit Hoops experts say?", "Here's the call from our Bit Hoops experts.")
+THIRD = {"So why would anyone ever sell a player that good?": "So who on earth would sell him?",
+         "So why would anyone ever sell a player like that?": "So who on earth would sell him?",
+         "So is he worth buying, or is it time to sell?": "So would you back him, or get out now?"}
+
+
 def spoken(story, d, words):
     """Every line the narrator says, keyed by the moment it belongs to. The order is the order in the video."""
     gap = round(abs(d["price"] / d["avg"] - 1) * 100)
@@ -104,17 +119,18 @@ def spoken(story, d, words):
     else:
         why = (f"His form is dropping, and he's overvalued. The price is still {words(gap)} percent above "
                "his season average, so get out now.")
+    alt = int(story.get("alt", False))
     lines = {"hook": story["hook"]}
     for i, beat in enumerate(story["beats"], 1):
         lines[f"a{i}"], lines[f"q{i}"] = beat["say"], beat["ask"]
     lines.update({
-        "a4": f"Because on Bit Hoops, he has a share price. And it just {'jumped' if d['change'] > 0 else 'dropped'} "
+        "a4": f"{PRICE[alt]} {'It' if alt else 'And it'} just {'jumped' if d['change'] > 0 else 'dropped'} "
               f"{words(move)} percent.",
-        "q4": "Have you figured out who we're talking about?",
+        "q4": GUESS[alt],
         "who": f"It's {story['say']}.",
         "s1": f"Last game against the {d['opponent']}, he had {tally}.",
         "s2": f"And look at his form over five games. It's heading {'up' if up else 'down'}.",
-        "e1": "So what do our Bit Hoops experts say?",
+        "e1": EXPERTS[alt],
         "e3": "It's time to sell." if sell else "Now is the time to buy.",
         "e2": why,
         "q5": "Would you sell his shares, or buy more?" if sell else "Would you buy in, or sell what you've got?",
@@ -123,13 +139,15 @@ def spoken(story, d, words):
     return lines
 
 
-REUSE = ["So why would anyone ever sell a player that good?", "So why would anyone ever sell a player like that?",
+REUSE = ["So why would anyone ever sell a player that good?", "So is he worth buying, or is it time to sell?", "So why would anyone ever sell a player like that?",
          "Have you figured out who we're talking about?", "So what do our Bit Hoops experts say?",
          "It's time to sell.", "Now is the time to buy.", "Would you sell his shares, or buy more?",
-         "Would you buy in, or sell what you've got?", "Play free at Bit Hoops dot com."]
+         "Would you buy in, or sell what you've got?", "Play free at Bit Hoops dot com.",
+         *PRICE, *GUESS[1:], *EXPERTS[1:], *sorted(set(THIRD.values()))]
 
 
 def caption(story, d):
+    story = retold(story)
     move = "jumped" if d["change"] > 0 else "dropped"
     return (f"{story['hook']}\n\nHis share price on BitHoops just {move} {abs(d['change']):.0f}%. "
             "Have you figured out who he is?\n\nBuy or sell? Drop your call below \U0001F447\n\n"
@@ -235,6 +253,10 @@ def car():
     return holder(640, svg) + f'<div id="days">{days}</div>'
 
 
+# the glow, spinning rays and shockwaves behind a story picture
+FLARE = '<i class="halo"></i><i class="rays"></i><i class="wave"></i><i class="wave"></i><i class="wave"></i>'
+
+
 def scene_art(spec):
     kind = spec["type"]
     if kind == "hoop":
@@ -244,10 +266,16 @@ def scene_art(spec):
     if kind == "icons":
         around = "".join(f'<span class="eorb">{e}</span>' for e in spec["around"])
         stamp = f'<span class="stamp">{spec["stamp"]}</span>' if spec.get("stamp") else ""
-        return holder(640, f'<div class="ic"><span class="emain">{spec["main"]}</span>{around}{stamp}</div>')
+        return holder(640, f'<div class="ic">{FLARE}<span class="emain">{spec["main"]}</span>{around}{stamp}</div>')
+    if kind == "versus":
+        card = lambda side, part: f'<div class="card {side}"><b>{part[0]}</b><small>{part[1]}</small></div>'
+        return holder(640, f'<div class="vs">{FLARE}{card("l", spec["left"])}{card("r", spec["right"])}<em>VS</em></div>')
+    if kind == "score":
+        side = lambda cls, part: f'<div class="side {cls}"><small>{part[0]}</small><b data-n="{part[1]}">0</b></div>'
+        return holder(640, f'<div class="score">{FLARE}<div class="board">{side("l", spec["left"])}{side("r", spec["right"])}</div><em>1 POINT!</em></div>')
     if kind == "number":
         label = f'<div class="numlab">{spec["label"]}</div>' if spec.get("label") else ""
-        return holder(620, f'<div class="numbox"><div class="num"></div>{label}</div>')
+        return holder(620, f'<div class="numbox">{FLARE}<div class="num"></div>{label}</div>')
     if kind == "trip":
         end = lambda x, part: (f'<text class="end" x="{x}" y="380" font-size="140" text-anchor="middle">{part[0]}</text>'
                                f'<text x="{x}" y="470" fill="#fff" font-size="56" text-anchor="middle">{part[1]}</text>')
@@ -318,23 +346,26 @@ def page(story, d, ticker, at, seconds, cuts, end, call_time):
     chart, points = price_chart(d, move)
     bars, y0, y1 = form_bars(d)
     tiles = "".join(f'<div class="tile" data-n="{n}"><b>0</b><small>{label}</small></div>' for n, label, _ in d["stats"])
-    orbs = '<div class="orb">🏀</div>' * 3
+    orbs = f'<div class="orb">{"⭐" if story.get("alt") else "🏀"}</div>' * 3
 
-    screens = ['<div class="s" id="s0">' + box(230, markup(story["top"]), 'data-kar="a0"', "font-size:150px", 460)
-               + holder(714, f'<div class="sil" id="sil0"><img src="{cut["dark"]}"><div class="qm">?</div></div>') + orbs
+    props = "".join(f'<div class="prop">{e}</div>' for e in story.get("props", []))
+    tag = f'<div id="tag">{story["tag"]}</div>' if story.get("tag") else ""
+    screens = ['<div class="s" id="s0"><i class="beam"></i><i class="beam"></i>' + box(230, markup(story["top"]), 'data-kar="a0"', "font-size:150px", 460)
+               + holder(714, f'<div class="sil" id="sil0"><img src="{cut["dark"]}"><div class="qm">?</div></div>') + orbs + props + tag
                + box(1270, markup(story["bottom"]), 'data-kar="a0"', "font-size:110px", 440) + '</div>']
     for i, beat in enumerate(story["beats"], 1):
         screens.append(f'<div class="s" id="s{i}">' + scene_art(beat["art"])
                        + box(230, markup(beat["screen"]), f'data-say="a{i}"', "font-size:108px", 370)
                        + box(1270, beat["ask"].upper(), f'data-say="q{i}" data-lines="3"', f"font-size:100px;color:{GOLD}", 340) + '</div>')
     screens.append('<div class="s" id="s4">'
-                   + box(230, f"BECAUSE ON <span style='color:{GOLD}'>BITHOOPS</span><br>HE HAS A <span style='color:{GREEN}'>SHARE PRICE.</span><br>"
-                         f"<span style='font-size:.8em'>AND IT JUST {'JUMPED' if up else 'DROPPED'} <span style='color:{move}'>{abs(d['change']):.0f}%.</span></span>",
+                   + box(230, (f"ON <span style='color:{GOLD}'>BITHOOPS</span> YOU CAN<br><span style='color:{GREEN}'>OWN A PIECE</span> OF HIM.<br>" if story.get("alt") else
+                          f"BECAUSE ON <span style='color:{GOLD}'>BITHOOPS</span><br>HE HAS A <span style='color:{GREEN}'>SHARE PRICE.</span><br>") +
+                         f"<span style='font-size:.8em'>{'IT' if story.get('alt') else 'AND IT'} JUST {'JUMPED' if up else 'DROPPED'} <span style='color:{move}'>{abs(d['change']):.0f}%.</span></span>",
                          'data-say="a4"', "font-size:100px", 330)
                    + box(580, "SHARE PRICE: LAST 5 GAMES", "", "font-size:48px;color:#B9BECE")
                    + f'<div id="price">${d["values"][0]:.2f}</div><div id="badge" style="background:{move};color:{"#06210F" if up else "#fff"}">{"▲" if up else "▼"} {abs(d["change"]):.0f}%</div>'
                    + holder(760, chart)
-                   + box(1290, "HAVE YOU FIGURED OUT<br>WHO WE'RE TALKING ABOUT?", 'data-say="q4"', f"font-size:92px;color:{GOLD}", 320) + '</div>')
+                   + box(1290, "THINK YOU KNOW<br>WHO HE IS?" if story.get("alt") else "HAVE YOU FIGURED OUT<br>WHO WE'RE TALKING ABOUT?", 'data-say="q4"', f"font-size:92px;color:{GOLD}", 320) + '</div>')
     screens.append('<div class="s" id="s5">' + box(230, story["show"], 'data-say="a5"', f"font-size:160px;color:{GOLD}", 200)
                    + box(440, f"LAST GAME v {d['opponent'].upper()}", "", "font-size:66px", 90) + f'<div class="tiles">{tiles}</div>'
                    + box(775, f"FORM: <span style='color:#FFD60A'>{'HEADING UP ↗' if good else 'HEADING DOWN ↘'}</span>", 'id="formt" data-say="s2x"', "font-size:84px")
@@ -353,7 +384,7 @@ def page(story, d, ticker, at, seconds, cuts, end, call_time):
     tick = "".join(f'<span>{n} ${v:.2f} <i style="color:{GREEN if c > 0 else RED}">{"▲" if c > 0 else "▼"}{abs(c):.1f}%</i></span>' for n, v, c in ticker)
     rgb = lambda good_: "48,209,88" if good_ else "255,59,48"
     consts = dict(SC=cuts, AT=at, L=seconds, SELL=call_time, END=end, PTS=points, Y0=y0, Y1=y1, UP=up, FORMUP=good,
-                  BUY=buy, MOVE=move, VC=main, MC=rgb(up), VCR=rgb(buy), ARTS=[b["art"] for b in story["beats"]])
+                  BUY=buy, ALT=bool(story.get("alt")), MOVE=move, VC=main, MC=rgb(up), VCR=rgb(buy), ARTS=[b["art"] for b in story["beats"]])
     return ('<meta charset="utf-8"><style>' + fonts() + story_page.CSS + '</style><canvas id="bg" width="1080" height="1920"></canvas><div id="stage">'
             + "".join(screens) + '</div>' + f'<div id="tick"><div>{tick}{tick}</div></div><div id="prog"></div>'
             '<div id="fine">In-game currency only · No real money required · Prices can fall</div><canvas id="fx" width="1080" height="1920"></canvas>'
@@ -469,6 +500,9 @@ def make(story, d, ticker, video, cover, voice=None):
     import tempfile
     from playwright.sync_api import sync_playwright
     from reels import words
+    story = retold(story)
+    if story["alt"]:
+        story["beats"] = story["beats"][:2] + [{**story["beats"][2], "ask": THIRD.get(story["beats"][2]["ask"], story["beats"][2]["ask"])}]
     lines = spoken(story, d, words)
     voice = voice or narrate(story, lines)
     voice = {RENAME.get(k, k): v for k, v in voice.items()}
