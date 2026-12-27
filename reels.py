@@ -636,6 +636,75 @@ def pick_panel(browser, preview, today, posted):
     return chosen
 
 
+def next_format(posted):
+    """The story Reel and the mystery player Reel take turns, going by what was actually posted last."""
+    wanted = (os.environ.get("FORMAT") or "auto").strip()
+    if wanted != "auto":
+        return wanted
+    if SITE != "bithoops" or (posted and posted[-1].get("format") == "story"):
+        return "classic"
+    return "story"
+
+
+def ticker(players, summaries, hide):
+    """The strip of prices along the top: the dearest players, leaving out the mystery one."""
+    moves = {s["player_id"]: float(s["pct_change"] or 0) for s in summaries}
+    top = sorted((p for p in players.values() if p.get("is_active") and p["id"] != hide),
+                 key=lambda p: -float(p.get("current_value") or 0))[:10]
+    return [(p["name"].split()[-1].upper(), float(p["current_value"]), moves.get(p["id"], 0.0)) for p in top]
+
+
+def pick_story(browser, preview, today, posted):
+    """A player with a story who is fit, has just played and is a clear buy or sell. None if there isn't one."""
+    import story_reel
+    told = {x.get("story") for x in posted}                    # a story is never told twice
+    bank = {plain(s["player"]): s for s in story_reel.stories() if s["key"] not in told}
+    page, store, players, summaries, matches = fetch_league(browser)
+    finished = [m["match_date"] for m in matches if m.get("home_score") is not None]
+    if not preview and (not finished or (today - date.fromisoformat(max(finished)[:10])).days > 4):
+        return None
+    pool = [p for p in candidates(players, summaries, resting(today), injured(), busy_teams(matches))
+            if plain(p["name"]) in bank]
+    print(f"Story players fit to use today: {', '.join(p['name'] for p in pool) or 'none'}")
+    for p in sorted(pool, key=interest, reverse=True):
+        try:
+            games = team_games(p, matches)
+            if not games or p["day"] != games[-1]["match_date"][:10]:
+                continue                                       # sat out the team's latest game
+            history, stats = fetch_player(page, store, p["name"])
+            if not stats or history[-1]["match_date"][:10] != p["day"]:
+                continue
+            d = story_reel.detail(p, history, stats)
+        except Exception as error:
+            print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
+            continue
+        if d:
+            return p, bank[plain(p["name"])], d, ticker(players, summaries, p["id"])
+        print(f"{p['name']}: not a clear buy or sell today")
+    return None
+
+
+def build_story(preview, today, slot, posted):
+    """Make the story Reel. False means nobody suits today, so the other Reel should be made instead."""
+    import story_reel
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        chosen = pick_story(browser, preview, today, posted)
+        browser.close()
+    if not chosen:
+        return False
+    p, story, d, strip = chosen
+    OUT.mkdir(exist_ok=True)
+    seconds, lines = story_reel.make(story, d, strip, OUT / "reel.mp4", OUT / "cover.jpg")
+    (OUT / "caption.txt").write_text(story_reel.caption(story, d), encoding="utf-8")
+    info = {"at": today.isoformat(), "slot": slot, "id": p["id"], "name": p["name"], "verdict": d["verdict"],
+            "intro": "story", "closer": None, "format": "story", "story": story["key"]}
+    (OUT / "info.json").write_text(json.dumps({**info, "lines": lines}, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"{p['name']}: story Reel, {d['verdict']}, {seconds:.0f} seconds" + (" (preview only)" if preview else ""))
+    output(ready="true", post="false" if preview else "true")
+    return True
+
+
 def build():
     import reel_video
     import weekly_picks
@@ -661,6 +730,18 @@ def build():
         print("Off season")
         return
 
+    style = next_format(posted)
+    if style == "story" and SITE == "bithoops":
+        try:
+            if build_story(preview, today, slot, posted):
+                return
+            if preview and os.environ.get("FORMAT") == "story":
+                sys.exit("No story player is a clear buy or sell today. Try the story preview again after the next games")
+            print("No story player suits today, so making the mystery player Reel instead")
+        except (Exception, SystemExit) as error:
+            if preview:
+                raise                                   # a test run should show what went wrong
+            print(f"::warning::The story Reel failed, so the mystery player Reel was made instead: {error}")
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         chosen = (pick_hoops if SITE == "bithoops" else pick_panel)(browser, preview, today, posted)
@@ -673,7 +754,7 @@ def build():
     seconds = reel_video.make(script, OUT / "reel.mp4", OUT / "cover.jpg")
     (OUT / "caption.txt").write_text(script["post"], encoding="utf-8")
     info = {"at": today.isoformat(), "slot": slot, "id": p["id"], "name": p["name"],
-            "verdict": script["verdict"], "intro": script["intro"], "closer": script["closer"]}
+            "verdict": script["verdict"], "intro": script["intro"], "closer": script["closer"], "format": "classic"}
     (OUT / "info.json").write_text(json.dumps({**info, "lines": script["lines"]}, indent=2, ensure_ascii=False),
                                    encoding="utf-8")
     print(f"{p['name']}: {script['verdict']}, {seconds:.0f} seconds" + (" (preview only)" if preview else ""))
@@ -713,7 +794,8 @@ def publish():
 
     # Record first: if the connection drops mid-publish, skip rather than double post
     record = load(HISTORY, [])
-    record.append({k: info[k] for k in ("at", "slot", "id", "name", "verdict", "intro", "closer")})
+    record.append({k: info[k] for k in ("at", "slot", "id", "name", "verdict", "intro", "closer", "format", "story")
+                   if k in info})
     HISTORY.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     try:
         post_story.call(f"{user}/media_publish", token, data={"creation_id": container})
