@@ -14,6 +14,11 @@ on:
         type: choice
         options: [bithoops, bitfooty, bitfutbol]
         required: true
+      format:
+        description: "BitHoops only: which Reel to make (auto takes turns)"
+        type: choice
+        options: [auto, story, classic]
+        default: auto
       preview:
         description: "Preview only (never posts)"
         type: boolean
@@ -25,7 +30,7 @@ env:
 jobs:
   reel:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     concurrency: reels-${{ inputs.sport || github.event.schedule }}
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +63,7 @@ jobs:
         run: python reels.py build
         env:
           PREVIEW: ${{ inputs.preview && '1' || '' }}
+          FORMAT: ${{ inputs.format || 'auto' }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       - name: Save the voice lines to reuse
         if: always()
