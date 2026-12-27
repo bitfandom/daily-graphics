@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api.buffer.com"
-SERVICES = ("tiktok", "youtube")
+SERVICES = ("youtube",)     # TikTok paused after a removal. To switch it back on: ("tiktok", "youtube")
 OUT = Path("reel_out")
 
 CREATE = """mutation Create($input: CreatePostInput!) {
