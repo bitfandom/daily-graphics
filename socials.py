@@ -9,9 +9,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 API = "https://api.buffer.com"
 SERVICES = ("youtube",)     # TikTok paused after a removal. To switch it back on: ("tiktok", "youtube")
@@ -83,10 +81,6 @@ def main():
         if draft:
             sys.exit("BUFFER_KEY is missing from your repository secrets")
         print("No BUFFER_KEY, so nothing sent to TikTok or YouTube")
-        return
-    # Buffer's free plan allows one YouTube Short per 24 hours, so only the evening Reel goes there
-    if not draft and datetime.now(ZoneInfo("Australia/Melbourne")).hour < 14:
-        print("youtube: morning Reel skipped (one Short a day), the evening one goes")
         return
     video = f"{os.environ['MEDIA_BASE']}/reel.mp4"
     for _ in range(10):
