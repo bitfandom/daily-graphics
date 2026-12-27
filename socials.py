@@ -64,6 +64,8 @@ def post(service, channel, caption, video, draft):
             "mode": "addToQueue" if draft else "shareNow", "assets": [{"video": {"url": video}}]}
     if draft:
         data["saveToDraft"] = True
+    if service == "tiktok":     # cover: the frame the Instagram cover is taken from (2.5s, see reel_video.make)
+        data["assets"][0]["video"]["metadata"] = {"thumbnailOffset": 2500}
     if service == "youtube":
         data["metadata"] = {"youtube": {"title": youtube_title(caption), "categoryId": "17"}}   # Sports
     else:
