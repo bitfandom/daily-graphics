@@ -14,5 +14,14 @@
     "name": "Giannis Antetokounmpo",
     "verdict": "HOLD",
     "intro": "drop3"
+  },
+  {
+    "at": "2026-12-27",
+    "slot": "am",
+    "id": "0c5fa4c0-2b2b-4571-b1af-24551eccdee4",
+    "name": "AJ Dybantsa",
+    "verdict": "SELL",
+    "intro": "rise5",
+    "closer": 4
   }
 ]
