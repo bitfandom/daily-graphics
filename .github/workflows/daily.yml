@@ -3,7 +3,7 @@ on:
   schedule:                     # Melbourne times
     - cron: "0 9 * * *"         # 9am    BitFutbol
       timezone: "Australia/Melbourne"
-    - cron: "0 17 * * *"        # 5pm    BitHoops
+    - cron: "30 17 * * *"       # 5:30pm BitHoops
       timezone: "Australia/Melbourne"
     - cron: "0 23 * * *"        # 11pm   BitFooty
       timezone: "Australia/Melbourne"
@@ -24,7 +24,7 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: python daily.py
         env:
-          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
+          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '30 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
       - name: Save graphics to the repo
         if: always()
         run: |
@@ -37,7 +37,7 @@ jobs:
         run: python3 post_story.py
         env:
           AUTO: "1"
-          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '0 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
+          SPORT: ${{ github.event.schedule == '0 9 * * *' && 'bitfutbol' || github.event.schedule == '30 17 * * *' && 'bithoops' || github.event.schedule == '0 23 * * *' && 'bitfooty' || '' }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Record what was posted
