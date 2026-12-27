@@ -26,7 +26,9 @@ SITE = os.environ.get("SPORT") or "bithoops"
 MELBOURNE = ZoneInfo("Australia/Melbourne")
 AUTO_FROM = date(2026, 12, 26)       # scheduled runs are previews only before this date
 REST_DAYS = 28                      # nobody appears twice in 4 weeks, Reel or carousel
-MIN_PRICE, MIN_GAMES = 8.0, 5
+MIN_PRICE, MIN_GAMES = 6.0, 5
+STORY_MIN_PRICE = 4.0               # the story Reel can feature cheaper players
+STORY_REPEAT_DAYS = 60              # a story can come round again after this, with a new opening and look
 OUT = Path("reel_out")
 HISTORY = Path(f"history_reels_{SITE}.json")
 CAROUSELS = Path("history.json" if SITE == "bithoops" else f"history_{SITE}.json")
@@ -316,7 +318,7 @@ def choose_intro(kind, price, avg, posted, today):
     raise SystemExit("Every opening has been used this week: add more lines to INTROS")
 
 
-def candidates(players, summaries, used, hurt, busy):
+def candidates(players, summaries, used, hurt, busy, floor=MIN_PRICE):
     season = max(s["season"] for s in summaries)
     stats = {s["player_id"]: s for s in summaries if s["season"] == season}
     out = []
@@ -325,7 +327,7 @@ def candidates(players, summaries, used, hurt, busy):
         price = float(p.get("current_value") or 0)
         abbr = (p.get("teams") or {}).get("abbr")
         if (not s or not p.get("is_active") or p["id"] in used or s["games_played"] < MIN_GAMES
-                or price < MIN_PRICE or price == 10.0 or float(s["season_avg"] or 0) <= 0
+                or price < floor or price == 10.0 or float(s["season_avg"] or 0) <= 0
                 or plain(p["name"]) in hurt or abbr in busy or not s["recent"]):
             continue
         day = max(g["d"] for g in s["recent"])[:10]
@@ -657,16 +659,19 @@ def ticker(players, summaries, hide):
 def pick_story(browser, preview, today, posted):
     """A player with a story who is fit, has just played and is a clear buy or sell. None if there isn't one."""
     import story_reel
-    told = {x.get("story") for x in posted}                    # a story is never told twice
-    bank = {plain(s["player"]): s for s in story_reel.stories() if s["key"] not in told}
+    told = [x["story"] for x in posted if x.get("story")]
+    recent = {x["story"] for x in posted if x.get("story")
+              and (today - date.fromisoformat(x["at"])).days < STORY_REPEAT_DAYS}
+    bank = {plain(s["player"]): {**s, "told": told.count(s["key"])}
+            for s in story_reel.stories() if s["key"] not in recent}
     page, store, players, summaries, matches = fetch_league(browser)
     finished = [m["match_date"] for m in matches if m.get("home_score") is not None]
     if not preview and (not finished or (today - date.fromisoformat(max(finished)[:10])).days > 4):
         return None
-    pool = [p for p in candidates(players, summaries, resting(today), injured(), busy_teams(matches))
+    pool = [p for p in candidates(players, summaries, resting(today), injured(), busy_teams(matches), STORY_MIN_PRICE)
             if plain(p["name"]) in bank]
     print(f"Story players fit to use today: {', '.join(p['name'] for p in pool) or 'none'}")
-    for p in sorted(pool, key=interest, reverse=True):
+    for p in sorted(pool, key=lambda p: (bank[plain(p["name"])]["told"], -interest(p))):   # new stories first
         try:
             games = team_games(p, matches)
             if not games or p["day"] != games[-1]["match_date"][:10]:
