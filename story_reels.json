@@ -1,0 +1,757 @@
+[
+ {
+  "key": "dybantsa",
+  "player": "AJ Dybantsa",
+  "show": "AJ DYBANTSA",
+  "say": "A J Dybantsa",
+  "hook": "You'll never guess what got this NBA number one pick obsessed with basketball.",
+  "top": "YOU'LL NEVER<br>GUESS {y:WHAT}",
+  "bottom": "GOT THIS NBA NO. 1 PICK<br>{r:OBSESSED WITH}<br>{r:BASKETBALL}",
+  "beats": [
+   {
+    "say": "A Spider-Man hoop. His dad brought it home when he was five.",
+    "screen": "A {r:SPIDER-MAN} HOOP.<br>DAD BROUGHT IT HOME<br>WHEN HE WAS 5.",
+    "ask": "But how far would his dad go to help him make the NBA?",
+    "art": {
+     "type": "hoop"
+    }
+   },
+   {
+    "say": "He drove him an hour and twenty minutes to training. Every single day.",
+    "screen": "DAD DROVE HIM 1 HOUR 20<br>TO TRAINING.<br>{r:EVERY. SINGLE. DAY.}",
+    "ask": "But did all that driving pay off?",
+    "art": {
+     "type": "car",
+     "minutes": 80
+    }
+   },
+   {
+    "say": "He was picked number one in the NBA draft, at just nineteen.",
+    "screen": "NO. 1 PICK IN THE<br>NBA DRAFT. AT 19.",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 30,
+     "to": 1,
+     "prefix": "#",
+     "label": "AGE 19",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "jokic",
+  "player": "Nikola Jokic",
+  "show": "NIKOLA JOKIC",
+  "say": "Nikola Jokic",
+  "hook": "Why has this NBA M V P never eaten Taco Bell?",
+  "top": "WHY HAS THIS<br>{y:NBA MVP}",
+  "bottom": "{r:NEVER EATEN}<br>{r:TACO BELL?}",
+  "beats": [
+   {
+    "say": "Because the T V was playing a Taco Bell ad when he was drafted.",
+    "screen": "A {r:TACO BELL AD} WAS<br>PLAYING WHEN HE<br>WAS DRAFTED.",
+    "ask": "But did he at least enjoy the big moment?",
+    "art": {
+     "type": "icons",
+     "main": "📺",
+     "around": [
+      "🌮",
+      "🌮",
+      "🌮"
+     ],
+     "stamp": "DRAFT NIGHT"
+    }
+   },
+   {
+    "say": "No. He was fast asleep in Serbia.",
+    "screen": "NO. HE WAS<br>{r:FAST ASLEEP}<br>IN SERBIA.",
+    "ask": "But how late did teams let him slide?",
+    "art": {
+     "type": "icons",
+     "main": "😴",
+     "around": [
+      "💤",
+      "💤",
+      "🛏️"
+     ],
+     "stamp": "MISSED IT"
+    }
+   },
+   {
+    "say": "Forty one players in. Then he became a three time M V P.",
+    "screen": "PICKED {r:41ST.}<br>THEN HE BECAME A<br>{y:3x MVP.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 1,
+     "to": 41,
+     "prefix": "PICK ",
+     "label": "3x MVP",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "morant",
+  "player": "Ja Morant",
+  "show": "JA MORANT",
+  "say": "Ja Morant",
+  "hook": "This NBA star was only found because a coach got hungry.",
+  "top": "THIS NBA STAR<br>WAS ONLY FOUND",
+  "bottom": "BECAUSE A COACH<br>{r:GOT HUNGRY}",
+  "beats": [
+   {
+    "say": "The coach had driven to watch a different player.",
+    "screen": "THE COACH CAME TO<br>WATCH A {r:DIFFERENT}<br>{r:PLAYER.}",
+    "ask": "But what did he see when he went for a snack?",
+    "art": {
+     "type": "icons",
+     "main": "👀",
+     "around": [
+      "🏀",
+      "📋",
+      "🏀"
+     ],
+     "stamp": "WRONG KID"
+    }
+   },
+   {
+    "say": "A skinny kid playing three on three in a side gym.",
+    "screen": "A SKINNY KID PLAYING<br>{r:3 ON 3}<br>IN A SIDE GYM.",
+    "ask": "But was that kid actually any good?",
+    "art": {
+     "type": "icons",
+     "main": "🍿",
+     "around": [
+      "🥤",
+      "🏀",
+      "🏀"
+     ],
+     "stamp": "SNACK RUN"
+    }
+   },
+   {
+    "say": "Three years later, he was the number two pick in the NBA draft.",
+    "screen": "THREE YEARS LATER:<br>{y:NO. 2 PICK}<br>IN THE NBA DRAFT.",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 100,
+     "to": 2,
+     "prefix": "#",
+     "label": "2019 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "siakam",
+  "player": "Pascal Siakam",
+  "show": "PASCAL SIAKAM",
+  "say": "Pascal Siakam",
+  "hook": "This NBA champion was meant to become a priest.",
+  "top": "THIS NBA<br>{y:CHAMPION}",
+  "bottom": "WAS MEANT TO<br>{r:BECOME A PRIEST}",
+  "beats": [
+   {
+    "say": "His dad sent him to a seminary when he was eleven.",
+    "screen": "DAD SENT HIM TO A<br>{r:SEMINARY}<br>AT 11.",
+    "ask": "But did he actually want to be there?",
+    "art": {
+     "type": "icons",
+     "main": "⛪",
+     "around": [
+      "📖",
+      "🕯️",
+      "🔔"
+     ],
+     "stamp": "AGE 11"
+    }
+   },
+   {
+    "say": "No. He started breaking the rules, hoping to get kicked out.",
+    "screen": "NO. HE BROKE RULES<br>HOPING TO GET<br>{r:KICKED OUT.}",
+    "ask": "But how did a trainee priest reach the NBA?",
+    "art": {
+     "type": "icons",
+     "main": "🙅",
+     "around": [
+      "📚",
+      "🏃",
+      "⏰"
+     ],
+     "stamp": "REBEL"
+    }
+   },
+   {
+    "say": "He found basketball late, and went on to win an NBA title.",
+    "screen": "HE FOUND BASKETBALL<br>LATE, AND WON AN<br>{y:NBA TITLE.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "icons",
+     "main": "🏆",
+     "around": [
+      "🏀",
+      "✨",
+      "🏀"
+     ],
+     "stamp": "CHAMPION"
+    }
+   }
+  ]
+ },
+ {
+  "key": "doncic",
+  "player": "Luka Doncic",
+  "show": "LUKA DONCIC",
+  "say": "Luka Doncic",
+  "hook": "Would you leave home at thirteen to chase an NBA dream?",
+  "top": "WOULD YOU<br>{y:LEAVE HOME}",
+  "bottom": "AT {r:13} TO CHASE<br>AN {r:NBA DREAM?}",
+  "beats": [
+   {
+    "say": "He did. He left Slovenia to join Real Madrid.",
+    "screen": "HE DID. HE LEFT<br>SLOVENIA TO JOIN<br>{y:REAL MADRID.}",
+    "ask": "But did such a huge move pay off?",
+    "art": {
+     "type": "trip",
+     "from": [
+      "🏠",
+      "SLOVENIA"
+     ],
+     "to": [
+      "🏟️",
+      "MADRID"
+     ],
+     "by": "✈️",
+     "label": "AGE 13"
+    }
+   },
+   {
+    "say": "At sixteen he was already playing against grown men.",
+    "screen": "AT {r:16} HE WAS<br>ALREADY PLAYING<br>AGAINST GROWN MEN.",
+    "ask": "But how good did that kid become?",
+    "art": {
+     "type": "number",
+     "from": 13,
+     "to": 16,
+     "prefix": "AGE ",
+     "label": "SENIOR DEBUT",
+     "suffix": ""
+    }
+   },
+   {
+    "say": "At nineteen he was the best player in Europe.",
+    "screen": "AT {r:19} HE WAS THE<br>{y:BEST PLAYER}<br>{y:IN EUROPE.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "icons",
+     "main": "👑",
+     "around": [
+      "🏆",
+      "✨",
+      "🏀"
+     ],
+     "stamp": "NO. 1"
+    }
+   }
+  ]
+ },
+ {
+  "key": "curry",
+  "player": "Stephen Curry",
+  "show": "STEPHEN CURRY",
+  "say": "Stephen Curry",
+  "hook": "This NBA superstar wasn't wanted by his own dad's college.",
+  "top": "THIS NBA<br>{y:SUPERSTAR}",
+  "bottom": "WASN'T WANTED BY<br>{r:HIS DAD'S COLLEGE}",
+  "beats": [
+   {
+    "say": "His dad was a star there. They still wouldn't give him a scholarship.",
+    "screen": "HIS DAD STARRED THERE.<br>THEY STILL GAVE HIM<br>{r:NO SCHOLARSHIP.}",
+    "ask": "But where does a rejected kid go?",
+    "art": {
+     "type": "icons",
+     "main": "🚪",
+     "around": [
+      "📩",
+      "❌",
+      "📩"
+     ],
+     "stamp": "NO OFFER"
+    }
+   },
+   {
+    "say": "Tiny Davidson College took the chance on him.",
+    "screen": "TINY {y:DAVIDSON}<br>{y:COLLEGE} TOOK<br>THE CHANCE.",
+    "ask": "But did anyone in the NBA even notice?",
+    "art": {
+     "type": "trip",
+     "from": [
+      "❌",
+      "VIRGINIA TECH"
+     ],
+     "to": [
+      "✅",
+      "DAVIDSON"
+     ],
+     "by": "🚌",
+     "label": "PLAN B"
+    }
+   },
+   {
+    "say": "He was picked seventh in the draft, and changed how basketball is played.",
+    "screen": "PICKED {y:7TH.}<br>THEN HE CHANGED<br>THE WHOLE GAME.",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 60,
+     "to": 7,
+     "prefix": "#",
+     "label": "2009 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "reaves",
+  "player": "Austin Reaves",
+  "show": "AUSTIN REAVES",
+  "say": "Austin Reaves",
+  "hook": "Why would a farm kid ask an NBA team not to draft him?",
+  "top": "WHY WOULD A<br>{y:FARM KID}",
+  "bottom": "ASK AN NBA TEAM<br>{r:NOT TO DRAFT HIM?}",
+  "beats": [
+   {
+    "say": "He had a better plan than being their forty second pick.",
+    "screen": "HE HAD A {y:BETTER PLAN}<br>THAN BEING THEIR<br>{r:42ND PICK.}",
+    "ask": "But what could be better than getting drafted?",
+    "art": {
+     "type": "icons",
+     "main": "🚜",
+     "around": [
+      "🐄",
+      "🌾",
+      "🐄"
+     ],
+     "stamp": "ARKANSAS"
+    }
+   },
+   {
+    "say": "Going undrafted, so he could choose the Los Angeles Lakers.",
+    "screen": "GOING UNDRAFTED,<br>SO HE COULD CHOOSE<br>{y:THE LAKERS.}",
+    "ask": "But did the gamble actually work?",
+    "art": {
+     "type": "icons",
+     "main": "🎲",
+     "around": [
+      "💜",
+      "💛",
+      "🏀"
+     ],
+     "stamp": "BIG BET"
+    }
+   },
+   {
+    "say": "He earned a full roster spot in his first season.",
+    "screen": "HE EARNED A<br>{y:FULL ROSTER SPOT}<br>IN HIS FIRST SEASON.",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "icons",
+     "main": "✅",
+     "around": [
+      "✍️",
+      "💪",
+      "✨"
+     ],
+     "stamp": "MADE IT"
+    }
+   }
+  ]
+ },
+ {
+  "key": "embiid",
+  "player": "Joel Embiid",
+  "show": "JOEL EMBIID",
+  "say": "Joel Embiid",
+  "hook": "This NBA M V P didn't play basketball until he was fifteen.",
+  "top": "THIS NBA {y:MVP}<br>DIDN'T PLAY",
+  "bottom": "BASKETBALL UNTIL<br>{r:HE WAS 15}",
+  "beats": [
+   {
+    "say": "He was training to be a volleyball player.",
+    "screen": "HE WAS TRAINING<br>TO PLAY<br>{r:VOLLEYBALL.}",
+    "ask": "But how do you learn a new sport that late?",
+    "art": {
+     "type": "icons",
+     "main": "🏐",
+     "around": [
+      "🏐",
+      "⚽",
+      "🏐"
+     ],
+     "stamp": "WRONG SPORT"
+    }
+   },
+   {
+    "say": "By copying old tapes of Hakeem Olajuwon.",
+    "screen": "BY COPYING OLD TAPES<br>OF {y:HAKEEM}<br>{y:OLAJUWON.}",
+    "ask": "But how quickly did it pay off?",
+    "art": {
+     "type": "icons",
+     "main": "📼",
+     "around": [
+      "📺",
+      "👀",
+      "🔁"
+     ],
+     "stamp": "ON REPEAT"
+    }
+   },
+   {
+    "say": "Five years later he was the third pick in the NBA draft. Then an M V P.",
+    "screen": "5 YEARS LATER:<br>{y:NO. 3 PICK.}<br>THEN {y:MVP.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 50,
+     "to": 3,
+     "prefix": "#",
+     "label": "2014 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "lillard",
+  "player": "Damian Lillard",
+  "show": "DAMIAN LILLARD",
+  "say": "Damian Lillard",
+  "hook": "This NBA star first picked his college in a video game.",
+  "top": "THIS NBA STAR<br>FIRST PICKED",
+  "bottom": "HIS COLLEGE IN A<br>{r:VIDEO GAME}",
+  "beats": [
+   {
+    "say": "As a kid, he played as Weber State because they were the underdogs.",
+    "screen": "AS A KID HE PLAYED<br>AS {y:WEBER STATE,}<br>THE UNDERDOGS.",
+    "ask": "But what happened when real colleges came calling?",
+    "art": {
+     "type": "icons",
+     "main": "🎮",
+     "around": [
+      "🕹️",
+      "🏀",
+      "⭐"
+     ],
+     "stamp": "PLAYER ONE"
+    }
+   },
+   {
+    "say": "The first one to show any interest was Weber State.",
+    "screen": "THE FIRST TO SHOW<br>INTEREST WAS<br>{r:WEBER STATE.}",
+    "ask": "But could a small school really get him to the NBA?",
+    "art": {
+     "type": "icons",
+     "main": "📞",
+     "around": [
+      "📩",
+      "🏫",
+      "✨"
+     ],
+     "stamp": "NO WAY"
+    }
+   },
+   {
+    "say": "He became the sixth pick in the draft, and Rookie of the Year.",
+    "screen": "PICKED {y:6TH.}<br>THEN {y:ROOKIE}<br>{y:OF THE YEAR.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 60,
+     "to": 6,
+     "prefix": "#",
+     "label": "2012 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "wembanyama",
+  "player": "Victor Wembanyama",
+  "show": "VICTOR WEMBANYAMA",
+  "say": "Victor Wembanyama",
+  "hook": "What does this seven foot NBA superstar do on the team plane?",
+  "top": "WHAT DOES THIS<br>{y:7-FOOT} NBA STAR",
+  "bottom": "DO ON THE<br>{r:TEAM PLANE?}",
+  "beats": [
+   {
+    "say": "He reads. Huge fantasy novels.",
+    "screen": "HE READS.<br>{y:HUGE FANTASY}<br>{y:NOVELS.}",
+    "ask": "But what else is he hiding off the court?",
+    "art": {
+     "type": "icons",
+     "main": "📚",
+     "around": [
+      "🐉",
+      "🧙",
+      "⚔️"
+     ],
+     "stamp": "BOOKWORM"
+    }
+   },
+   {
+    "say": "He draws, he writes, and he builds Lego.",
+    "screen": "HE DRAWS, WRITES<br>AND BUILDS<br>{r:LEGO.}",
+    "ask": "But does a quiet bookworm scare anyone on the court?",
+    "art": {
+     "type": "icons",
+     "main": "🧱",
+     "around": [
+      "✏️",
+      "🎨",
+      "📝"
+     ],
+     "stamp": "ARTIST"
+    }
+   },
+   {
+    "say": "He was the number one pick, and Rookie of the Year.",
+    "screen": "{y:NO. 1 PICK.}<br>THEN {y:ROOKIE}<br>{y:OF THE YEAR.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 30,
+     "to": 1,
+     "prefix": "#",
+     "label": "2023 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "sengun",
+  "player": "Alperen Sengun",
+  "show": "ALPEREN SENGUN",
+  "say": "Alperen Sengun",
+  "hook": "This NBA big man's parents wanted him in a swimming pool.",
+  "top": "THIS NBA BIG MAN'S<br>PARENTS WANTED",
+  "bottom": "HIM IN A<br>{r:SWIMMING POOL}",
+  "beats": [
+   {
+    "say": "They wanted him to be a swimmer, not a basketballer.",
+    "screen": "THEY WANTED HIM TO<br>BE A {y:SWIMMER,}<br>NOT A BASKETBALLER.",
+    "ask": "But what pulled him out of the water?",
+    "art": {
+     "type": "icons",
+     "main": "🏊",
+     "around": [
+      "💦",
+      "🌊",
+      "💦"
+     ],
+     "stamp": "DIVE IN"
+    }
+   },
+   {
+    "say": "Watching his older brother play basketball.",
+    "screen": "WATCHING HIS<br>{r:OLDER BROTHER}<br>PLAY BASKETBALL.",
+    "ask": "But did he pick the right sport?",
+    "art": {
+     "type": "icons",
+     "main": "👀",
+     "around": [
+      "🏀",
+      "👦",
+      "🏀"
+     ],
+     "stamp": "HOOKED"
+    }
+   },
+   {
+    "say": "He was Turkish league M V P, then a first round NBA pick.",
+    "screen": "TURKISH LEAGUE {y:MVP.}<br>THEN A FIRST ROUND<br>{y:NBA PICK.}",
+    "ask": "So why would anyone ever sell a player that good?",
+    "art": {
+     "type": "number",
+     "from": 40,
+     "to": 16,
+     "prefix": "#",
+     "label": "2021 DRAFT",
+     "suffix": ""
+    }
+   }
+  ]
+ },
+ {
+  "key": "mccain",
+  "player": "Jared McCain",
+  "show": "JARED MCCAIN",
+  "say": "Jared McCain",
+  "hook": "This NBA guard was famous on TikTok before he was drafted.",
+  "top": "THIS NBA GUARD<br>WAS FAMOUS",
+  "bottom": "ON {r:TIKTOK} BEFORE<br>HE WAS DRAFTED",
+  "beats": [
+   {
+    "say": "His dance videos pulled in millions of followers.",
+    "screen": "HIS DANCE VIDEOS<br>PULLED IN<br>{r:MILLIONS.}",
+    "ask": "But what did people roast him for?",
+    "art": {
+     "type": "icons",
+     "main": "🕺",
+     "around": [
+      "📱",
+      "❤️",
+      "🎵"
+     ],
+     "stamp": "VIRAL"
+    }
+   },
+   {
+    "say": "Painting his nails. He kept doing it anyway.",
+    "screen": "PAINTING HIS NAILS.<br>HE KEPT DOING IT<br>{y:ANYWAY.}",
+    "ask": "But could he actually play?",
+    "art": {
+     "type": "icons",
+     "main": "💅",
+     "around": [
+      "💙",
+      "🤍",
+      "✨"
+     ],
+     "stamp": "UNBOTHERED"
+    }
+   },
+   {
+    "say": "He scored thirty in a March Madness game, then went in the first round.",
+    "screen": "{y:30 POINTS} IN MARCH<br>MADNESS. THEN A<br>{y:FIRST ROUND PICK.}",
+    "ask": "So why would anyone ever sell a player like that?",
+    "art": {
+     "type": "number",
+     "from": 0,
+     "to": 30,
+     "prefix": "",
+     "label": "MARCH MADNESS",
+     "suffix": " PTS"
+    }
+   }
+  ]
+ },
+ {
+  "key": "queta",
+  "player": "Neemias Queta",
+  "show": "NEEMIAS QUETA",
+  "say": "Neemias Queta",
+  "hook": "This NBA center did something nobody from his country ever had.",
+  "top": "THIS NBA CENTER<br>DID SOMETHING",
+  "bottom": "NOBODY FROM HIS<br>{r:COUNTRY EVER HAD}",
+  "beats": [
+   {
+    "say": "He became the first player from Portugal to play in the NBA.",
+    "screen": "THE {y:FIRST PLAYER}<br>FROM {r:PORTUGAL}<br>TO PLAY IN THE NBA.",
+    "ask": "But did the league make room for him straight away?",
+    "art": {
+     "type": "icons",
+     "main": "🇵🇹",
+     "around": [
+      "🏀",
+      "✨",
+      "🏀"
+     ],
+     "stamp": "HISTORY"
+    }
+   },
+   {
+    "say": "No. He went in the second round, on a two way deal.",
+    "screen": "NO. SECOND ROUND,<br>ON A<br>{r:TWO-WAY DEAL.}",
+    "ask": "But did he stick it out?",
+    "art": {
+     "type": "number",
+     "from": 1,
+     "to": 39,
+     "prefix": "PICK ",
+     "label": "2021 DRAFT",
+     "suffix": ""
+    }
+   },
+   {
+    "say": "He did, and he won an NBA title with Boston.",
+    "screen": "HE DID. AND HE WON<br>AN {y:NBA TITLE}<br>WITH BOSTON.",
+    "ask": "So why would anyone ever sell a player like that?",
+    "art": {
+     "type": "icons",
+     "main": "🏆",
+     "around": [
+      "🍀",
+      "✨",
+      "🍀"
+     ],
+     "stamp": "CHAMPION"
+    }
+   }
+  ]
+ },
+ {
+  "key": "dort",
+  "player": "Luguentz Dort",
+  "show": "LU DORT",
+  "say": "Luguentz Dort",
+  "hook": "This NBA defender started out as a soccer goalkeeper.",
+  "top": "THIS NBA<br>{y:DEFENDER}",
+  "bottom": "STARTED OUT AS A<br>{r:SOCCER GOALKEEPER}",
+  "beats": [
+   {
+    "say": "Growing up in Montreal, he was in goals, not on a court.",
+    "screen": "IN MONTREAL HE WAS<br>{r:IN GOALS,}<br>NOT ON A COURT.",
+    "ask": "But what made him swap sports?",
+    "art": {
+     "type": "icons",
+     "main": "🧤",
+     "around": [
+      "⚽",
+      "🥅",
+      "⚽"
+     ],
+     "stamp": "KEEPER"
+    }
+   },
+   {
+    "say": "His brothers talked him into playing basketball.",
+    "screen": "HIS {y:BROTHERS}<br>TALKED HIM INTO<br>BASKETBALL.",
+    "ask": "But did anyone want him on draft night?",
+    "art": {
+     "type": "icons",
+     "main": "🏀",
+     "around": [
+      "👦",
+      "👦",
+      "⚽"
+     ],
+     "stamp": "SWITCH"
+    }
+   },
+   {
+    "say": "Nobody drafted him. He went on to win an NBA title anyway.",
+    "screen": "{r:NOBODY DRAFTED HIM.}<br>HE WON AN<br>{y:NBA TITLE} ANYWAY.",
+    "ask": "So why would anyone ever sell a player like that?",
+    "art": {
+     "type": "icons",
+     "main": "🏆",
+     "around": [
+      "🧤",
+      "✨",
+      "🧤"
+     ],
+     "stamp": "CHAMPION"
+    }
+   }
+  ]
+ }
+]
