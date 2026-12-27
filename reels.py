@@ -457,9 +457,11 @@ def build_script(p, d, posted):
     # the opening names his team, so the clue is always his position
     position = re.split(r"[/, -]", p.get("position") or "")[0].upper()
     clue = f"POSITION: {POSITIONS.get(position, position)}"
+    caption, closer = post_caption(p, d, posted)
 
     last = d["last"]
     return {
+        "post": caption, "closer": closer,
         "sport": SITE, "code": p.get("abbr") or "", "name": p["name"], "price": price, "season": avg, "last": last, "change": change,
         "verdict": call, "reason": reason, "clue": clue, "screen": screen, "intro": f"{group}{pick}", "kind": kind,
         "history": d["history"],
@@ -481,16 +483,59 @@ def build_script(p, d, posted):
     }
 
 
-def post_caption(kind):
-    first = {
-        "drop": "His price just took a hit \U0001F4C9 and now it's decision time.",
-        "rise": "His price just went \U0001F4C8 and now it's decision time.",
-        "high": "This price is getting spicy \U0001F336\uFE0F so what's the move?",
-        "cheap": "Going cheap or cheap for a reason? \U0001F440",
-        "flat": "A proper coin flip this one \U0001FA99",
-    }[kind]
-    return (f"{first}\n\nBuy, sell or hold? Drop your call below \U0001F447 then stick around for the reveal.\n\n"
-            "Play free at bitfandom.com. No real money required.")
+CLOSERS = [  # the question that ends a caption; add new ones at the END, as history records them by position
+    "It's decision time. What's your move?",
+    "Would you back him from here?",
+    "Buy, sell or hold? Make your call \U0001F447",
+    "Are you getting in or getting out?",
+    "Is there more to come, or is this the top?",
+    "Would he make your portfolio?",
+    "Bargain or trap? You tell us \U0001F447",
+    "What would you do if you owned him?",
+    "Do you trust the form?",
+    "Are you backing him or walking away?",
+    "Where does his price go next?",
+    "Smart buy or risky business? \U0001F914",
+]
+
+
+def post_caption(p, d, posted):
+    """A short, mystery-safe summary of his form, then a question. Returns (caption, which question)."""
+    changes, price, avg = d["changes"], p["price"], p["avg"]
+    change, who, pick = changes[-1], f"This {descriptor(d['team'])}", random.choice
+    move = f"{abs(change):.0f}%"
+    if not round(change):
+        lead = pick([f"{who}'s price is holding steady.", f"No real movement for {who[0].lower()}{who[1:]} this time."])
+    elif change > 0:
+        lead = pick([f"{who}'s price has climbed {move} \U0001F4C8", f"{who} is up {move} \U0001F4C8",
+                     f"A {move} jump for {who[0].lower()}{who[1:]} \U0001F4C8"])
+    else:
+        lead = pick([f"{who}'s price has dropped {move} \U0001F4C9", f"{who} is down {move} \U0001F4C9",
+                     f"A {move} hit for {who[0].lower()}{who[1:]} \U0001F4C9"])
+    run = 0
+    for c in reversed(changes):
+        if not round(c) or (c > 0) != (change > 0):
+            break
+        run += 1
+    streak = f" That's {words(run)} {'rises' if change > 0 else 'falls'} in a row." if run >= 3 else ""
+
+    stat, against = d["caption"]
+    against = re.sub(r"^v ", "against the " if SITE == "bitfooty" else "against ", against)
+    game = pick([f"Last time out: {stat} {against}.", f"He's coming off {stat} {against}.",
+                 f"His latest game: {stat} {against}."])
+    gap = round((price / avg - 1) * 100)
+    if gap:
+        side = "above" if gap > 0 else "below"
+        form = pick([f"He's priced {abs(gap)}% {side} his season average.",
+                     f"His price sits {abs(gap)}% {side} his season average."])
+    else:
+        form = "He's priced right on his season average."
+
+    used = [x.get("closer") for x in posted]
+    age = lambda i: max((n for n, x in enumerate(used) if x == i), default=-1)
+    closer = min(range(len(CLOSERS)), key=lambda i: (age(i), random.random()))       # the longest unused one
+    return (f"{lead}{streak} {game} {form}\n\n{CLOSERS[closer]}\n\n"
+            "Play free at bitfandom.com. No real money required."), closer
 
 
 # ---------- running ----------
@@ -625,9 +670,9 @@ def build():
     p, script = chosen
     OUT.mkdir(exist_ok=True)
     seconds = reel_video.make(script, OUT / "reel.mp4", OUT / "cover.jpg")
-    (OUT / "caption.txt").write_text(post_caption(script["kind"]), encoding="utf-8")
+    (OUT / "caption.txt").write_text(script["post"], encoding="utf-8")
     info = {"at": today.isoformat(), "slot": slot, "id": p["id"], "name": p["name"],
-            "verdict": script["verdict"], "intro": script["intro"]}
+            "verdict": script["verdict"], "intro": script["intro"], "closer": script["closer"]}
     (OUT / "info.json").write_text(json.dumps({**info, "lines": script["lines"]}, indent=2, ensure_ascii=False),
                                    encoding="utf-8")
     print(f"{p['name']}: {script['verdict']}, {seconds:.0f} seconds" + (" (preview only)" if preview else ""))
@@ -667,7 +712,7 @@ def publish():
 
     # Record first: if the connection drops mid-publish, skip rather than double post
     record = load(HISTORY, [])
-    record.append({k: info[k] for k in ("at", "slot", "id", "name", "verdict", "intro")})
+    record.append({k: info[k] for k in ("at", "slot", "id", "name", "verdict", "intro", "closer")})
     HISTORY.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     try:
         post_story.call(f"{user}/media_publish", token, data={"creation_id": container})
