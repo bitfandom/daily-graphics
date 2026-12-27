@@ -1,0 +1,83 @@
+name: Fandom Table
+on:
+  schedule:                     # Melbourne times. The second line of each pair is a backup
+    - cron: "7 18 1 1 *"        # 1 January, the first post
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 1 1 *"
+      timezone: "Australia/Melbourne"
+    - cron: "7 18 * * 4"        # then every Thursday
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 * * 4"
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Preview only (never posts)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  PREVIEW: ${{ inputs.preview && '1' || '' }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: table-build
+    outputs:
+      ready: ${{ steps.build.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow
+      - run: playwright install --with-deps chromium
+      - run: npm install --no-save --no-package-lock @fontsource/barlow-condensed@5 @fontsource/inter@5
+      - name: Make the table
+        id: build
+        run: python weekly_table.py build
+      - name: Save it to the repo
+        if: steps.build.outputs.ready == 'true'
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add table
+          git diff --cached --quiet || git commit -m "Fandom Table"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && break; sleep 10; done
+      - name: Show it on this page
+        if: steps.build.outputs.ready == 'true'
+        run: python weekly_table.py summary
+  publish:
+    needs: build
+    if: needs.build.outputs.ready == 'true' && !inputs.preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: instagram
+    concurrency: table-publish
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow
+      - name: Post to the grid
+        run: python weekly_table.py publish
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Record what was posted
+        if: always()
+        run: |
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          [ -f table.json ] && git add table.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Fandom Table posted"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
