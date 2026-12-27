@@ -1,13 +1,9 @@
 name: Fandom Table
 on:
   schedule:                     # Melbourne times. The second line of each pair is a backup
-    - cron: "7 18 1 1 *"        # 1 January, the first post
+    - cron: "7 18 * * 5"        # every Friday
       timezone: "Australia/Melbourne"
-    - cron: "37 18 1 1 *"
-      timezone: "Australia/Melbourne"
-    - cron: "7 18 * * 4"        # then every Thursday
-      timezone: "Australia/Melbourne"
-    - cron: "37 18 * * 4"
+    - cron: "37 18 * * 5"
       timezone: "Australia/Melbourne"
   workflow_dispatch:
     inputs:
