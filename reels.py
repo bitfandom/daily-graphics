@@ -486,7 +486,7 @@ def build_script(p, d, posted):
 CLOSERS = [  # the question that ends a caption; add new ones at the END, as history records them by position
     "It's decision time. What's your move?",
     "Would you back him from here?",
-    "Buy, sell or hold? Make your call \U0001F447",
+    "Is this one worth your money?",
     "Are you getting in or getting out?",
     "Is there more to come, or is this the top?",
     "Would he make your portfolio?",
@@ -507,10 +507,10 @@ def post_caption(p, d, posted):
     if not round(change):
         lead = pick([f"{who}'s price is holding steady.", f"No real movement for {who[0].lower()}{who[1:]} this time."])
     elif change > 0:
-        lead = pick([f"{who}'s price has climbed {move} \U0001F4C8", f"{who} is up {move} \U0001F4C8",
+        lead = pick([f"{who}'s price just climbed {move} \U0001F4C8", f"{who} just went up {move} \U0001F4C8",
                      f"A {move} jump for {who[0].lower()}{who[1:]} \U0001F4C8"])
     else:
-        lead = pick([f"{who}'s price has dropped {move} \U0001F4C9", f"{who} is down {move} \U0001F4C9",
+        lead = pick([f"{who}'s price just dropped {move} \U0001F4C9", f"{who} just went down {move} \U0001F4C9",
                      f"A {move} hit for {who[0].lower()}{who[1:]} \U0001F4C9"])
     run = 0
     for c in reversed(changes):
@@ -534,7 +534,8 @@ def post_caption(p, d, posted):
     used = [x.get("closer") for x in posted]
     age = lambda i: max((n for n, x in enumerate(used) if x == i), default=-1)
     closer = min(range(len(CLOSERS)), key=lambda i: (age(i), random.random()))       # the longest unused one
-    return (f"{lead}{streak} {game} {form}\n\n{CLOSERS[closer]}\n\n"
+    return (f"{lead}\n\n{streak.strip() + ' ' if streak else ''}{game} {form}\n\n"
+            f"{CLOSERS[closer]}\n\nBuy, sell or hold? Drop your call below \U0001F447\n\n"
             "Play free at bitfandom.com. No real money required."), closer
 
 
