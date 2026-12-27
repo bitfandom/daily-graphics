@@ -92,7 +92,7 @@ jobs:
           retention-days: 14
       - name: Put the video online for Instagram
         id: media
-        if: steps.build.outputs.post == 'true'
+        if: steps.build.outputs.ready == 'true'
         run: |
           # a throwaway branch holding only today's files, so the repository doesn't grow
           work=$(mktemp -d)
@@ -112,6 +112,14 @@ jobs:
           MEDIA_BASE: ${{ steps.media.outputs.base }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Send to TikTok and YouTube
+        # preview runs save drafts in Buffer. Real posts only once the SOCIALS_LIVE variable is "yes"
+        if: ${{ !cancelled() && steps.media.outcome == 'success' && (inputs.preview || vars.SOCIALS_LIVE == 'yes') }}
+        run: python socials.py
+        env:
+          PREVIEW: ${{ inputs.preview && '1' || '' }}
+          BUFFER_KEY: ${{ secrets.BUFFER_KEY }}
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
       - name: Record what was posted
         if: always() && steps.build.outputs.post == 'true'
         run: |
