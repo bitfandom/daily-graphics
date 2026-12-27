@@ -1,17 +1,11 @@
 name: Daily Reels
 on:
   schedule:                     # Melbourne times
-    - cron: "0 5 * * *"         # 5am   BitHoops
-      timezone: "Australia/Melbourne"
     - cron: "0 20 * * *"        # 8pm   BitHoops
       timezone: "Australia/Melbourne"
-    - cron: "0 12 * * *"        # 12pm  BitFooty (does nothing outside the season)
+    - cron: "0 16 * * *"        # 4pm   BitFooty (does nothing outside the season)
       timezone: "Australia/Melbourne"
-    - cron: "0 16 * * *"        # 4pm   BitFooty
-      timezone: "Australia/Melbourne"
-    # BitFutbol isn't live yet. To switch it on, remove the # from these four lines
-    # - cron: "0 15 * * *"      # 3pm   BitFutbol
-    #   timezone: "Australia/Melbourne"
+    # BitFutbol isn't live yet. To switch it on, remove the # from these two lines
     # - cron: "0 21 * * *"      # 9pm   BitFutbol
     #   timezone: "Australia/Melbourne"
   workflow_dispatch:
@@ -27,7 +21,7 @@ on:
 permissions:
   contents: write
 env:
-  SPORT: ${{ inputs.sport || ((github.event.schedule == '0 12 * * *' || github.event.schedule == '0 16 * * *') && 'bitfooty') || ((github.event.schedule == '0 15 * * *' || github.event.schedule == '0 21 * * *') && 'bitfutbol') || 'bithoops' }}
+  SPORT: ${{ inputs.sport || (github.event.schedule == '0 16 * * *' && 'bitfooty') || (github.event.schedule == '0 21 * * *' && 'bitfutbol') || 'bithoops' }}
 jobs:
   reel:
     runs-on: ubuntu-24.04
