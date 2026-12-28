@@ -685,6 +685,7 @@ def page(d, shown, dur, at, end):
 
 def make(d, video, cover):
     import numpy as np
+    import eleven
     import reel_video
     import story_reel
     from playwright.sync_api import sync_playwright
@@ -694,7 +695,12 @@ def make(d, video, cover):
     voice = {}
     for k, text in spoken.items():
         name = {"p3": third["name"], "p2": second["name"]}.get(k, first["name"])
-        voice.update(reel_video.narrate({"sport": d["sport"], "lines": {k: text}, "name": name, "reuse": []}))
+        # A sport with an approved voice never swaps to the free one on GitHub: any failure stops the run, so nothing
+        # posts. (reel_video.narrate would fall back line by line and mix two voices in one video.)
+        if eleven.active(d["sport"]) or (os.environ.get("GITHUB_ACTIONS") and d["sport"] in eleven.APPROVED):
+            voice.update(eleven.speak({k: text}, name, d["sport"], [])[0])
+        else:
+            voice.update(reel_video.narrate({"sport": d["sport"], "lines": {k: text}, "name": name, "reuse": []}))
     at, dur, t = {}, {}, 0.1
     for k in spoken:
         dur[k] = len(voice[k]) / SR
