@@ -21,6 +21,7 @@ from playwright.sync_api import sync_playwright
 
 import post_story
 import reel_sports
+import worst_form
 
 SITE = os.environ.get("SPORT") or "bithoops"
 MELBOURNE = ZoneInfo("Australia/Melbourne")
@@ -733,6 +734,9 @@ def build():
             return
     if not preview and not weekly_picks.month_open(SITE, today):
         print("Off season")
+        return
+    if not preview and worst_form.stand_down(datetime.now(MELBOURNE)):     # one Reel a day
+        print("The month-end video has today, so no daily Reel")
         return
 
     style = next_format(posted)
