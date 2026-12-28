@@ -54,7 +54,7 @@ def youtube_title(caption):
     """The caption's first line never names the mystery player."""
     first = caption.strip().split("\n")[0].replace("<", "").replace(">", "")
     try:
-        story = json.loads((OUT / "info.json").read_text(encoding="utf-8")).get("format") == "story"
+        story = json.loads((OUT / "info.json").read_text(encoding="utf-8")).get("format") in ("story", "worst")
     except (OSError, ValueError):
         story = False
     title = first if story else f"Buy, sell or hold? {first}"       # the story's opening line is its own hook
