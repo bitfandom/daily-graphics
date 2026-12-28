@@ -99,9 +99,9 @@ def pick_cards(players, used, mention, lead="buy"):
     raise SystemExit(f"No player above ${STAR_PRICE:.0f} can lead the post, so nothing was made")
 
 
-def caption(buys, sells):
+def caption(buys, sells, day):
     """One caption for the whole carousel, in slide order."""
-    blocks = []
+    blocks = [f"Here's this week's expert watchlist for {day:%A} {day.day} {day:%B}."]
     for action, c in make_cards.running_order(buys, sells):
         mark = "\u2705" if action == "buy" else "\U0001F4B0"
         blocks.append(f"{action.upper()}: {c['name']} {mark}\n{c['caption']}")
@@ -165,12 +165,11 @@ def add_hoops_games(players, rows, matches):
 
 
 def last_game(score, opponent, at_home, the=""):
-    """One sentence about the most recent game."""
+    """The end of a sentence about the most recent game."""
     if not opponent:
         return None
     venue = ("at home to " if at_home else "away at ") + the + opponent
-    return random.choice([f"Last time out, {venue}, he put up a game worth {money(score)}.",
-                          f"His latest outing, {venue}, was worth {money(score)}."])
+    return f"following a {money(score)} game {venue}"
 
 
 def build_footy(players, data, changes):
@@ -289,7 +288,7 @@ def build_futbol(table, lines, weights):
 
 
 def futbol_game(line, lines):
-    """'He had 1 goal and 2 key passes against Chelsea last time out.'"""
+    """'following 1 goal and 2 key passes against Chelsea'"""
     rivals = {x["club"] for x in lines if x.get("game_id") == line.get("game_id")} - {line["club"]}
     if len(rivals) != 1:
         return None
@@ -300,7 +299,7 @@ def futbol_game(line, lines):
     did = [f"{stats[k]:g} {one if stats[k] == 1 else many}" for k, one, many in wanted if stats.get(k)][:2]
     if not did:
         did = [f"{stats['minutes']:g} minutes"]
-    return f"He logged {' and '.join(did)} against {rivals.pop()} last time out."
+    return f"following {' and '.join(did)} against {rivals.pop()}"
 
 
 def futbol_since(table, lines, weights, season_start):
@@ -462,53 +461,50 @@ def describe(kind, p, mention_owners):
         title = fresh(["Big Stumble", "Bargain Bin", "Sudden Slide"])
         reason = f"{title}, down {abs(p['chg']):.1f}% last game"
         lines = [
-            "{last} is currently valued at {price} after a {move} slide last time out. Could be a second-chance window.",
-            "A {move} drop has {last} sitting at {price} right now. One to keep on the radar.",
-            "The market wasn't kind to {last}, who's down {move} and currently valued at {price}. Overreaction or not?",
+            "{last} has slid {move} to {price}",
+            "A {move} drop has {last} sitting at {price}",
+            "{last} is down {move} and now valued at {price}",
         ]
     elif kind == "value":
         if mention_owners and p["own"] < LOW_OWNED:
             title, reason, used_owners = "Hidden Gem", "Hidden gem in good form", True
-            lines = ["Not many have clocked {last} yet. He's currently valued at {price}, still under his {avg} "
-                     "season average, and just rose {move}."]
+            lines = ["Few have clocked that {last} is up {move} to {price}, still under his {avg} season average"]
         else:
             title = fresh(["Value Play", "On the Rise", "Bounce Back"])
             reason = f"{title}, {(1 - p['price'] / p['avg']) * 100:.0f}% under season average"
             lines = [
-                "Currently valued at {price}, {last} is still under his {avg} season average, "
-                "and his last move was up {move}.",
-                "{last} is valued at {price} right now, under a season average of {avg}, after ticking up {move}.",
-                "There are signs of life from {last}: up {move} to {price}, with a season average of {avg}.",
+                "{last} is up {move} to {price}, still under his {avg} season average",
+                "{last} has ticked up {move} to {price}, short of his {avg} season average",
+                "There are signs of life from {last}, up {move} to {price} against a season average of {avg}",
             ]
     else:
         above = f"{(p['price'] / p['avg'] - 1) * 100:.0f}%"
         reason_end = f"{above} above season average"
         if mention_owners and p["own"] >= HIGH_OWNED:
             title, used_owners = "Crowd Favourite", True
-            lines = ["{own} of portfolios hold {last}, who is currently valued at {price}, "
-                     "{above} above his {avg} season average."]
+            lines = ["{own} of portfolios hold {last}, who sits at {price}, {above} above his {avg} season average"]
         elif p["chg"] > 0:
             title = fresh(["Riding High", "Fresh Spike", "Running Hot"])
             lines = [
-                "Currently valued at {price}, {last} is sitting {above} above his {avg} season average. Is this the peak?",
-                "The glow-up is real: {last} is up {move} to {price}, {above} over his {avg} season average.",
-                "{last} is on a heater and now valued at {price}, well clear of his {avg} season average. "
-                "Worth a think.",
+                "{last} is up {move} to {price}, {above} above his {avg} season average",
+                "{last} is on a heater at {price}, well clear of his {avg} season average",
+                "The glow-up is real for {last}, now {price} and {above} over his {avg} season average",
             ]
         else:
             title = fresh(["Cooling Off", "Premium Tag", "Lofty Price"])
             lines = [
-                "{last} is currently valued at {price}, which is still {above} above his {avg} season average.",
-                "At a current value of {price}, {last} sits {above} higher than his {avg} season average.",
-                "The price on {last} hasn't come back to earth: {price} now, with a season average of {avg}.",
+                "{last} has eased to {price} but is still {above} above his {avg} season average",
+                "At {price}, {last} still sits {above} higher than his {avg} season average",
+                "The price on {last} hasn't come back to earth at {price}, {above} above his {avg} season average",
             ]
         reason = f"{title}, {reason_end}"
     values = dict(last=surname(p["name"]), price=money(p["price"]), avg=money(p["avg"]),
                   move=f"{abs(p['chg']):.1f}%", own=f"{p.get('own', 0):.1f}%",
                   above=f"{(p['price'] / p['avg'] - 1) * 100:.0f}%")
-    text = f"{title}: " + fresh(lines).format(**values)
+    text = fresh(lines).format(**values)
     if p.get("game"):
-        text += " " + p["game"]
+        text += ", " + p["game"]
+    text += "."
     return title, reason, text, used_owners
 
 
@@ -651,7 +647,7 @@ def main():
     with open(f"picks_{site}.json", "w", encoding="utf-8") as f:
         json.dump({"buy": buys, "sell": sells}, f, indent=2, ensure_ascii=False)
     with open(f"caption_{site}.txt", "w", encoding="utf-8") as f:
-        f.write(caption(buys, sells))
+        f.write(caption(buys, sells, shown))
     print(f"Saved 7 slides and caption_{site}.txt")
     return True
 
