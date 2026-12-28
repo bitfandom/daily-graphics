@@ -32,5 +32,16 @@
     "verdict": "HOLD",
     "intro": "drop0",
     "closer": 8
+  },
+  {
+    "at": "2026-12-28",
+    "slot": "pm",
+    "id": "4b227739-f2ae-4ff3-8cbf-42f4b4a4a1e9",
+    "name": "Cooper Flagg",
+    "verdict": "SELL",
+    "intro": "story",
+    "closer": null,
+    "format": "story",
+    "story": "flagg"
   }
 ]
