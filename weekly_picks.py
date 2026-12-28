@@ -99,9 +99,9 @@ def pick_cards(players, used, mention, lead="buy"):
     raise SystemExit(f"No player above ${STAR_PRICE:.0f} can lead the post, so nothing was made")
 
 
-def caption(buys, sells, day):
+def caption(buys, sells, day, site):
     """One caption for the whole carousel, in slide order."""
-    blocks = [f"Here's this week's expert watchlist for {day:%A} {day.day} {day:%B}."]
+    blocks = [f"Here's this week's {dict(bithoops='BitHoops', bitfooty='BitFooty', bitfutbol='BitFutbol')[site]} expert watchlist for {day:%A} {day.day} {day:%B}."]
     for action, c in make_cards.running_order(buys, sells):
         mark = "\u2705" if action == "buy" else "\U0001F4B0"
         blocks.append(f"{action.upper()}: {c['name']} {mark}\n{c['caption']}")
@@ -647,7 +647,7 @@ def main():
     with open(f"picks_{site}.json", "w", encoding="utf-8") as f:
         json.dump({"buy": buys, "sell": sells}, f, indent=2, ensure_ascii=False)
     with open(f"caption_{site}.txt", "w", encoding="utf-8") as f:
-        f.write(caption(buys, sells, shown))
+        f.write(caption(buys, sells, shown, site))
     print(f"Saved 7 slides and caption_{site}.txt")
     return True
 
