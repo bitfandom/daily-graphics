@@ -2,7 +2,7 @@
 CSS = r"""
 [data-lines]{text-wrap:balance}
 body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#080A10;color:#fff;font-family:BC,'Barlow Condensed',sans-serif;font-weight:800;font-style:italic;text-align:center;position:relative}
-#bg,#fx{position:absolute;left:0;top:0}#fx{z-index:5;pointer-events:none}#stamp{position:absolute;left:240px;width:600px;top:1110px;font-size:90px;color:#FF453A;border:10px solid #FF453A;border-radius:20px;background:#080A10}#mvp{position:absolute;left:170px;width:740px;top:1100px;font-size:96px;background:#E8B23D;color:#080A10;border-radius:20px}#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:50% 45%}
+#bg,#fx{position:absolute;left:0;top:0}#fx{z-index:5;pointer-events:none}#stamp{position:absolute;left:240px;width:600px;top:1110px;font-size:90px;color:#FF453A;border:10px solid #FF453A;border-radius:20px;background:#080A10}#mvp{position:absolute;left:170px;width:740px;top:1100px;font-size:96px;background:#E8B23D;color:#080A10;border-radius:20px}#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:50% 45%;scale:.86}   /* clear of Instagram's header, caption and buttons */
 .s{display:none}.a{position:absolute;left:40px;width:1000px;line-height:1.03}.art{position:absolute;left:0;width:100%;display:flex;justify-content:center}
 .w{display:inline-block;white-space:pre}
 .sil{position:relative;width:700px;height:600px;transform-origin:50% 100%}.sil img{object-position:50% 100%;position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 10px #E8B23D) drop-shadow(0 0 34px #E8B23D)}
@@ -17,9 +17,9 @@ body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#080A10;colo
 #cta{position:absolute;left:90px;width:900px;top:1240px;padding:22px 0 30px;border:6px solid #E8B23D;border-radius:40px;background:#141724;overflow:hidden}
 .url{display:flex;justify-content:center;align-items:flex-end;margin:34px 0 8px}.url img{width:620px;display:block}.url span{font-size:104px;line-height:.74;margin-left:8px}
 #shine{position:absolute;top:-60px;width:120px;height:450px;background:linear-gradient(90deg,transparent,#ffffff55,transparent);transform:rotate(18deg)}
-#tick{display:none;position:absolute;left:0;top:96px;width:100%;height:72px;line-height:72px;background:#141724;overflow:hidden;white-space:nowrap;text-align:left;font-size:42px}#tick div{display:inline-block}#tick span{margin-right:70px}#tick i{font-style:italic}
+#tick{display:none;position:absolute;left:0;top:228px;width:100%;height:72px;line-height:72px;background:#141724;overflow:hidden;white-space:nowrap;text-align:left;font-size:42px}#tick div{display:inline-block}#tick span{margin-right:70px}#tick i{font-style:italic}
 #prog{position:absolute;left:0;top:0;height:14px;background:#E8B23D;z-index:6}
-#fine{display:none;position:absolute;left:0;width:100%;top:1740px;font:700 24px IN,Inter,sans-serif;font-style:normal;color:#7D8395}
+#fine{display:none;position:absolute;left:0;width:100%;top:1462px;font:700 24px IN,Inter,sans-serif;font-style:normal;color:#7D8395}
 
 .ic{position:relative;width:1000px;height:560px}.ic span{position:absolute;left:50%;top:46%;line-height:1;font-style:normal}
 .emain{font-size:330px;z-index:1}.eorb{font-size:120px}.ic .stamp{left:250px;top:440px;width:500px;font-style:italic;font-size:80px;line-height:1.25;color:#FF453A;border:9px solid #FF453A;border-radius:20px;background:#080A10;z-index:3}
@@ -76,9 +76,7 @@ function background(t,n){
   for(let i=0;i<8;i++){const p=((i+t*1.3)%8)/8,y=1480+440*p*p;bg.beginPath();bg.moveTo(0,y);bg.lineTo(1080,y);bg.stroke()}
   for(let i=0;i<60;i++){const y=1920-((rnd(i)*1920+t*(60+160*rnd(i+1)))%1920),x=rnd(i+2)*1080+30*Math.sin(t+i);bg.fillStyle=`rgba(${c},${0.25+0.5*rnd(i+3)})`;bg.beginPath();bg.arc(x,y,2+5*rnd(i+4),0,7);bg.fill()}
 }
-function burst(t,t0,x,y,seed){const u=t-t0; if(u<0||u>1.6)return; const C=['#FFD60A','#30D158','#FF453A','#fff','#E8B23D'];
-  for(let i=0;i<110;i++){const a=rnd(seed+i)*6.283,v=250+900*rnd(seed+i+7),px=x+Math.cos(a)*v*u,py=y+Math.sin(a)*v*u+700*u*u;
-    fx.save();fx.translate(px,py);fx.rotate(u*9+i);fx.globalAlpha=1-u/1.6;fx.fillStyle=C[i%5];fx.fillRect(-10,-6,20,12);fx.restore()}}
+function burst(){}   // confetti is switched off
 function flare(n,t,u){
   const root=$('s'+n), r=root.querySelector('.rays'); if(!r)return;
   r.style.transform=`rotate(${t*(ALT?-26:22)}deg)`; r.style.opacity=cl(u/0.4);
