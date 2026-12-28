@@ -30,7 +30,7 @@ SPORTS = {
     "bitfooty": dict(days_early=0, brand="BitFooty", say="Bit Footy", league="AFL", cant="can't buy a kick"),
 }
 LIVE = {"bithoops", "bitfooty"}          # add "bitfutbol" here when its platform is live
-START = {"bithoops": date(2027, 1, 1), "bitfutbol": date(2027, 1, 1), "bitfooty": date(2027, 3, 1)}
+START = {"bithoops": date(2026, 12, 1), "bitfutbol": date(2027, 1, 1), "bitfooty": date(2027, 3, 1)}
 
 MIN_AVG = 10.0          # only players who are normally above average
 MIN_DROP = 0.15         # at least this far below the season average
