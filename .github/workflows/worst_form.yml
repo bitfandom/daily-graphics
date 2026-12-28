@@ -1,0 +1,138 @@
+name: Month End Video
+on:
+  schedule:                     # Melbourne times. Checks the date and only acts on the last 3 days of a month
+    - cron: "7 18 26-31 * *"    # 6.07pm, after the NBA games
+      timezone: "Australia/Melbourne"
+    - cron: "37 18 26-31 * *"   # backup
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:
+    inputs:
+      sport:
+        type: choice
+        options: [bithoops, bitfooty, bitfutbol]
+        required: true
+      preview:
+        description: "Preview only (never posts)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  PREVIEW: ${{ inputs.preview && '1' || '' }}
+jobs:
+  reel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency: worst-form
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Is it a month-end day?
+        id: due
+        run: python worst_form.py due
+        env:
+          SPORT: ${{ inputs.sport }}
+      - name: Remember which sport
+        run: echo "SPORT=${{ steps.due.outputs.sport }}" >> "$GITHUB_ENV"
+      - run: pip install playwright==1.60.0 pillow numpy soundfile kokoro-onnx sherpa-onnx praat-parselmouth
+        if: steps.due.outputs.go == 'true'
+      - run: playwright install --with-deps chromium
+        if: steps.due.outputs.go == 'true'
+      - run: sudo apt-get install -y ffmpeg
+        if: steps.due.outputs.go == 'true'
+      - run: npm install --no-save --no-package-lock @fontsource/barlow-condensed@5 @fontsource/inter@5
+        if: steps.due.outputs.go == 'true'
+      - name: Cache the voice
+        if: steps.due.outputs.go == 'true'
+        id: voice
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: kokoro-v1.0-whisper-base
+      - name: Download the voice
+        if: ${{ steps.due.outputs.go == 'true' && steps.voice.outputs.cache-hit != 'true' }}
+        run: |
+          mkdir -p models && cd models
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -fsSLO $base/kokoro-v1.0.onnx
+          curl -fsSLO $base/voices-v1.0.bin
+          curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2 | tar xj
+          rm sherpa-onnx-whisper-base.en/base.en-encoder.onnx sherpa-onnx-whisper-base.en/base.en-decoder.onnx
+      - name: Make the video
+        if: steps.due.outputs.go == 'true'
+        id: build
+        run: python worst_form.py build
+        env:
+          PREVIEW: ${{ inputs.preview && '1' || '' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      - name: Save the voice lines to reuse
+        if: ${{ always() && steps.due.outputs.go == 'true' }}
+        run: |
+          [ -d voice_cache ] || exit 0
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add voice_cache
+          git diff --cached --quiet && exit 0
+          git commit -qm "Saved voice lines"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep 10; done
+          exit 1
+      - name: Keep a screenshot if something broke
+        if: ${{ failure() && steps.due.outputs.go == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "bit*_reels.png"
+          if-no-files-found: ignore
+      - name: Keep a copy to watch
+        if: ${{ steps.due.outputs.go == 'true' && steps.build.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: reel_out
+          retention-days: 14
+      - name: Put the video online for Instagram
+        id: media
+        if: ${{ steps.due.outputs.go == 'true' && steps.build.outputs.ready == 'true' }}
+        run: |
+          # a throwaway branch holding only today's files, so the repository doesn't grow
+          work=$(mktemp -d)
+          cp reel_out/reel.mp4 reel_out/cover.jpg "$work"
+          url="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          cd "$work"
+          git init -q -b "media-$SPORT"
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Reel files"
+          git push -qf "$url" "media-$SPORT"
+          echo "base=https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Post the Reel
+        if: ${{ steps.due.outputs.go == 'true' && steps.build.outputs.post == 'true' }}
+        run: python reels.py publish
+        env:
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Send to TikTok and YouTube
+        # preview runs save drafts in Buffer. Real posts only once the SOCIALS_LIVE variable is "yes"
+        if: ${{ !cancelled() && steps.due.outputs.go == 'true' && (steps.media.outcome == 'success' && (inputs.preview || vars.SOCIALS_LIVE == 'yes')) }}
+        run: python socials.py
+        env:
+          PREVIEW: ${{ inputs.preview && '1' || '' }}
+          BUFFER_KEY: ${{ secrets.BUFFER_KEY }}
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
+      - name: Record what was posted
+        if: ${{ always() && steps.due.outputs.go == 'true' && steps.build.outputs.post == 'true' }}
+        run: |
+          file="history_reels_$SPORT.json"
+          [ -f "$file" ] || exit 0
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add "$file"
+          git diff --cached --quiet && exit 0
+          git commit -m "Reel posted"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
