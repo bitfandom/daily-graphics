@@ -1,0 +1,90 @@
+name: Tuesday Targets
+on:
+  schedule:                     # Melbourne times. Starts early because GitHub often runs late, then waits for 6am
+    - cron: "7 5 * * 2"
+      timezone: "Australia/Melbourne"
+    - cron: "37 5 * * 2"        # backups: they stand down if it has already posted
+      timezone: "Australia/Melbourne"
+    - cron: "17 7 * * 2"
+      timezone: "Australia/Melbourne"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Preview only (never posts)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  PREVIEW: ${{ inputs.preview && '1' || '' }}
+jobs:
+  reel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency: tuesday-targets
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.60.0 pillow numpy
+      - run: playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-color-emoji fonts-dejavu-core
+      - run: npm install --no-save --no-package-lock @fontsource/inter@5
+      - name: Make the video
+        id: build
+        run: python tuesday.py build
+      - name: Keep a copy to watch
+        if: steps.build.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: reel_out
+          retention-days: 14
+      - name: Put the video online for Instagram
+        id: media
+        if: steps.build.outputs.ready == 'true'
+        run: |
+          work=$(mktemp -d)
+          cp reel_out/reel.mp4 reel_out/cover.jpg "$work"
+          url="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          cd "$work"
+          git init -q -b media-targets
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Reel files"
+          git push -qf "$url" media-targets
+          echo "base=https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Wait until 6am
+        if: ${{ github.event_name == 'schedule' && steps.build.outputs.post == 'true' }}
+        run: |
+          now=$(TZ=Australia/Melbourne date +%s)
+          six=$(TZ=Australia/Melbourne date -d "today 06:00" +%s)
+          if [ "$now" -lt "$six" ]; then sleep $((six - now)); fi
+      - name: Post the Reel
+        if: steps.build.outputs.post == 'true'
+        run: python tuesday.py publish
+        env:
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Send to YouTube
+        # preview runs save drafts in Buffer. Real posts only once the SOCIALS_LIVE variable is "yes"
+        if: ${{ !cancelled() && steps.media.outcome == 'success' && (inputs.preview || vars.SOCIALS_LIVE == 'yes') }}
+        run: python socials.py
+        env:
+          BUFFER_KEY: ${{ secrets.BUFFER_KEY }}
+          MEDIA_BASE: ${{ steps.media.outputs.base }}
+      - name: Record what was posted
+        if: ${{ always() && steps.build.outputs.post == 'true' }}
+        run: |
+          [ -f history_targets.json ] || exit 0
+          git config user.name "daily-graphics"
+          git config user.email "actions@users.noreply.github.com"
+          git add history_targets.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "Tuesday Targets posted"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep 10; done
+          exit 1
