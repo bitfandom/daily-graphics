@@ -180,13 +180,15 @@ h1{font-size:22px;margin:4px 0}small,.s{color:#9fb0d0}
 b{font-size:18px}.t{font-size:17px;line-height:1.4;margin:12px 0}
 a,button{display:block;box-sizing:border-box;width:100%;text-align:center;border:0;border-radius:12px;padding:14px;
 font:600 16px -apple-system,system-ui,sans-serif;text-decoration:none}
-a{background:#f5b83d;color:#0b1630}.r{display:flex;gap:8px;margin-top:8px}button{background:#25396b;color:#fff}
+#refresh{margin-top:10px}a{background:#f5b83d;color:#0b1630}.r{display:flex;gap:8px;margin-top:8px}button{background:#25396b;color:#fff}
 </style>
-<h1>Today's comments</h1><small>__SUB__</small><div id="list"></div>
+<h1>Today's comments</h1><small>__SUB__</small><button id="refresh">&#8635; Refresh</button><div id="list"></div>
 <script>
 const cards=__DATA__, day="__DAY__";
 let done={};try{done=JSON.parse(localStorage.getItem("done-"+day))||{}}catch(e){}
 const list=document.getElementById("list");
+// a new address each time, so the phone can't show its saved copy of the page
+document.getElementById("refresh").onclick=()=>location.replace(location.pathname+"?t="+Date.now());
 if(!cards.length)list.innerHTML="<p>No new games in the last two days.</p>";
 for(const c of cards){
   let i=0;const d=document.createElement("div");d.className="c"+(done[c.name]?" done":"");
