@@ -43,5 +43,15 @@
     "closer": null,
     "format": "story",
     "story": "flagg"
+  },
+  {
+    "at": "2026-12-29",
+    "slot": "pm",
+    "id": "34747f20-2f15-4a1d-91e6-b0be843444fb",
+    "name": "Tyler Herro",
+    "verdict": "NONE",
+    "intro": "worst",
+    "closer": null,
+    "format": "worst"
   }
 ]
