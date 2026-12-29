@@ -6,6 +6,7 @@ It only drafts. You read each line and post it yourself. Nothing here touches In
 """
 import html
 import json
+import random
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -69,9 +70,6 @@ def call(full):
     return parts[0] if full in FIRST else parts[-1]
 
 
-WORDS = ["none", "one", "two", "three", "four", "five"]
-
-
 def form(p):
     """The facts a take can stand on. Each game is compared with his own season average."""
     five, before = p["scores"][:5], p["scores"][1:5]
@@ -82,55 +80,71 @@ def form(p):
             "best": len(ten) == 10 and p["last"] >= max(ten), "worst": len(ten) == 10 and p["last"] <= min(ten)}
 
 
+# {n} is the player. Every list is only used when his numbers make it true.
+BIG = ["{n} is COLD 🥶", "{n} woke up and chose VIOLENCE 😂", "put some RESPECT on {n}'s name 😤",
+       "nah {n} was NOT playing 💀", "{n} really said watch this 😤", "{n} really DID THAT 🔥",
+       "somebody check on the {n} haters 😂", "that {n} game was DISRESPECTFUL 😭", "more of THIS {n} please 🙏"]
+BOUNCE = ["{n} definitely NEEDED that bounce back 😤", "FINALLY. that's the {n} game we been waiting on 😭",
+          "{n} was DUE for one of those", "y'all got real quiet about {n} 😂", "{n} heard every word 😤"]
+# Anything about a player's form names BitHoops. Reactions to a single game don't.
+HOT = ["checked {n}'s form on BitHoops and yeah... it's SCARY 🔥", "{n}'s BitHoops form is no joke right now 😤",
+       "BitHoops form been saying {n} is HIM. y'all just catching up 😂",
+       "{n}'s form on BitHoops is just showing off at this point 😂", "BitHoops has {n} on a RUN. somebody stop him 😭",
+       "y'all sleeping on {n}. go look at that BitHoops form 💀", "that {n} form on BitHoops is REAL 🔥",
+       "not a fluke. BitHoops had {n}'s form climbing already 😤"]
+BEST = ["best {n} has looked in ten games and it's not CLOSE 🥶", "that's {n}'s best game in ten. he was LOCKED IN 😤",
+        "haven't seen {n} like that in a WHILE 🔥"]
+BLIP = ["checked {n}'s form on BitHoops before panicking. he's FINE 😂",
+        "BitHoops form still loves {n}. RELAX 😂", "one quiet night? {n}'s BitHoops form says calm DOWN 💀",
+        "y'all turned on {n} FAST. BitHoops form says otherwise 💀",
+        "{n}'s form on BitHoops is still good. one off night don't change that",
+        "not y'all panicking. go check {n}'s BitHoops form 😂"]
+COLD = ["checked {n}'s form on BitHoops and yeah... it's ROUGH 😭", "BitHoops form been dropping on {n}. NOT good 💀",
+        "{n}'s BitHoops form is in the MUD 😭", "i'm worried. {n}'s form on BitHoops is REALLY not it 😭",
+        "y'all still defending {n}?? go check that BitHoops form 💀", "{n}'s form on BitHoops is a CRY for help 😭",
+        "BitHoops form don't lie. {n} is STRUGGLING 💀", "where did {n} GO? BitHoops form fell off a cliff 💀",
+        "somebody wake {n} up. that BitHoops form is SCARY 💀",
+        "{n} can't keep getting a PASS. look at his form on BitHoops 😤"]
+WORST = ["that's {n}'s worst game in his last ten. can't keep calling these off nights 💀",
+         "worst {n} has looked in ten games. that one was ROUGH 😭"]
+BOUNCE_FORM = ["BitHoops had {n}'s form in the mud before this one. what a RESPONSE 🔥",
+               "{n}'s BitHoops form NEEDED that 😭"]
+
+
 def lines(p, pool):
-    """Up to three takes for one player. Each is a verdict plus the reason, with no prices or values."""
+    """A pool of comments for one player, in the voice of the most liked ones. Lines about form mention
+    BitHoops. Each list is only used when his numbers back it up."""
     name, f = call(p["name"]), form(p)
-    takes = []                                    # strongest first
     if len(p["scores"]) < 5:
-        return takes
-
-    def vary(*ways):                              # same facts, different wording from card to card
-        return ways[sum(map(ord, p["name"] + p["day"])) % len(ways)]
-
-    def of_five(n):
-        return "all of his last five" if n == 5 else f"{WORDS[n]} of his last five"
-
-    def before(n):
-        return "all four games" if n == 4 else f"{WORDS[n]} of the four games"
-
-    if f["big"] and f["before_below"] >= 3:
-        takes.append(f"one big night doesn't mean {name} is back. {before(f['before_below'])} before this were "
-                     f"below his own standard 👀")
-    elif f["big"] and f["above"] >= 3:
-        takes.append(f"stop calling it a hot night, this is just {name}'s level now. {of_five(f['above'])} "
-                     f"have been above his season average 🔥")
+        return []
+    level = sum(p["scores"][:5]) / 5 / p["avg"]
+    takes = []
+    if f["big"]:
+        takes += BIG + (BEST if f["best"] else [])
+        if f["before_below"] >= 3:
+            takes += BOUNCE + BOUNCE_FORM
+        elif f["above"] >= 3:
+            takes += HOT
     elif f["quiet"] and f["before_above"] >= 3:
-        takes.append(f"relax on {name}. that's a blip, {before(f['before_above'])} before it were above his "
-                     f"season average")
-    elif f["below"] >= 3 and p["last"] < p["avg"]:
-        n = of_five(f["below"])
-        takes.append(vary(
-            f"this isn't an off night, {name} is in a slump. {n} have been below his season average 📉",
-            f"{name} is not the same player right now. {n} under his season average, that's a pattern",
-            f"people keep waiting for {name} to snap out of it. {n} below his season average says this is him lately",
-            f"sorry but {name} is a worry. {n} haven't reached his season average 😬"))
-    elif f["above"] >= 4:
-        takes.append(f"{name} is on a genuine run, this isn't luck. {of_five(f['above'])} above his season "
-                     f"average 🔥")
-    if f["best"]:
-        takes.append(f"that's {name}'s best game in his last ten, and i don't think he tops it any time soon")
-    elif f["worst"]:
-        takes.append(vary(f"that's {name}'s worst game in his last ten. can't keep calling these off nights 😬",
-                          f"worst {name} has looked in ten games. time to be honest about it 📉"))
+        takes += BLIP
+    elif f["worst"] or (f["below"] >= 3 and p["last"] < p["avg"] and level <= 0.85):
+        takes += COLD + (WORST if f["worst"] else [])
+    elif f["above"] >= 4 and level >= 1.15:
+        takes += HOT
+
     mates = [m for m in pool if m["abbr"] == p["abbr"]]
     others = [m for m in mates if m["name"] != p["name"]]
     better = [m for m in others if m["avg"] >= p["avg"] * 1.15]
     if better:
         other = call(max(better, key=lambda m: m["avg"])["name"])
-        takes.append(f"{other} has been clearly better than {name} this season. time to stop pretending it's close")
+        takes += [f"{other} > {{n}} this season and it's not CLOSE 💀",
+                  f"we really comparing {{n}} to {other}?? {other} has been WAY better this season 😂"]
     elif len(mates) >= 5 and others and p["avg"] >= max(m["avg"] for m in others) * 1.15:
-        takes.append(f"{name} is carrying this team. nobody else on the roster has been close this season")
-    return takes[:3]
+        takes += ["{n} been CARRYING this team all season 😤", "this team without {n} this season?? don't even 💀"]
+
+    mix = random.Random(f"{p['name']}{p['day']}")        # a different order for each player and game
+    mix.shuffle(takes)
+    return [t.replace("{n}'s", "{n}'" if name.endswith("s") else "{n}'s").replace("{n}", name) for t in takes]
 
 
 def why(p):
@@ -184,7 +198,8 @@ for(const c of cards){
   t.textContent=c.lines[0];a.href="https://www.instagram.com/"+c.handle+"/";a.textContent="Copy + open @"+c.handle;
   a.onclick=()=>{navigator.clipboard.writeText(c.lines[i])};
   if(c.lines.length<2)b[0].style.display="none";
-  b[0].onclick=()=>{i=(i+1)%c.lines.length;t.textContent=c.lines[i]};
+  const count=()=>{b[0].textContent="Another line ("+(i+1)+"/"+c.lines.length+")"};count();
+  b[0].onclick=()=>{i=(i+1)%c.lines.length;t.textContent=c.lines[i];count()};
   b[1].onclick=()=>{d.classList.toggle("done");done[c.name]=d.classList.contains("done");
     try{localStorage.setItem("done-"+day,JSON.stringify(done))}catch(e){}};
   list.appendChild(d);
