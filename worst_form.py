@@ -1,9 +1,9 @@
-"""The "3 stars in the worst form" Reel, mid-month and at month end.
+"""The "3 stars in the worst form" and "3 stars in the best form" Reels, mid-month and at month end.
 
 Only posts if a game has been played since the sport's last video.
 
     python worst_form.py due      which sport (if any) posts today
-    python worst_form.py build    make the video, cover and caption in reel_out/   (SPORT=bithoops etc.)
+    python worst_form.py build    make the video, cover and caption in reel_out/   (SPORT=bithoops etc., KIND=worst or best)
 Posting is done by "python reels.py publish" and socials.py, the same as the daily Reels.
 Set PREVIEW=1 to build any day without posting.
 """
@@ -26,38 +26,47 @@ OUT = Path("reel_out")
 
 # mid: the day of the month for the mid-month video. days_early: days before the last day for the month-end one
 SPORTS = {
-    "bithoops": dict(mid=13, days_early=2, brand="BitHoops", say="Bit Hoops", league="NBA", cant="can't buy a bucket"),
+    "bithoops": dict(mid=13, days_early=2, brand="BitHoops", say="Bit Hoops", league="NBA", cant="can't buy a bucket", hot="can't miss"),
     "bitfutbol": dict(mid=14, days_early=1, brand="BitFutbol", say="Bit Footbol", league="Premier League",
-                      cant="can't catch a break"),
-    "bitfooty": dict(mid=15, days_early=0, brand="BitFooty", say="Bit Footy", league="AFL", cant="can't buy a kick"),
+                      cant="can't catch a break", hot="can do no wrong"),
+    "bitfooty": dict(mid=15, days_early=0, brand="BitFooty", say="Bit Footy", league="AFL", cant="can't buy a kick", hot="can't do a thing wrong"),
 }
 LIVE = {"bithoops", "bitfooty"}          # add "bitfutbol" here when its platform is live
 START = {"bithoops": date(2026, 12, 1), "bitfutbol": date(2027, 1, 1), "bitfooty": date(2027, 3, 1)}
 
+# (first month, last month) of each season. Kept here because the date check runs before anything is installed
+SEASON = {"bithoops": (10, 6), "bitfooty": (3, 9), "bitfutbol": (8, 5)}
+
 MIN_AVG = 10.0          # only players who are normally above average
-MIN_DROP = 0.15         # at least this far below the season average
+MIN_DROP = 0.15         # worst form: at least this far below the season average
+MIN_RISE = 0.15         # best form: at least this far above it
+KINDS = ("worst", "best")
 TOP_N = 60              # sports with no list in worst_form_stars.json use the top 60 by season average
 
 
 # ---------- the calendar ----------
 
+def in_season(sport, today):
+    first, last = SEASON[sport]
+    return first <= today.month <= last if first <= last else today.month >= first or today.month <= last
+
+
 def due(today):
     """The sport whose turn it is today, or None. Whether there is new data is checked when building."""
-    import weekly_picks
     last = (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     for sport, s in SPORTS.items():
         if (today.day == s["mid"] or (last - today).days == s["days_early"]) and sport in LIVE \
-                and today >= START[sport] and weekly_picks.month_open(sport, today):
+                and today >= START[sport] and in_season(sport, today):
             return sport
     return None
 
 
-def last_posted(sport):
-    """The date of this sport's last video, or None."""
+def last_posted(sport, kind):
+    """The date of this sport's last video of this kind, or None."""
     path = Path(f"history_reels_{sport}.json")
     if not path.exists():
         return None
-    days = [x["at"] for x in json.loads(path.read_text(encoding="utf-8")) if x.get("format") == "worst"]
+    days = [x["at"] for x in json.loads(path.read_text(encoding="utf-8")) if x.get("format") == kind]
     return date.fromisoformat(max(days)) if days else None
 
 
@@ -67,10 +76,10 @@ def nothing_new(latest, last):
     return last is not None and (latest is None or date.fromisoformat(latest) < last)
 
 
-def posted_today(today):
+def posted_today(today, kinds=KINDS):
     for sport in SPORTS:
         path = Path(f"history_reels_{sport}.json")
-        if path.exists() and any(x.get("format") == "worst" and x["at"] == today.isoformat()
+        if path.exists() and any(x.get("format") in kinds and x["at"] == today.isoformat()
                                  for x in json.loads(path.read_text(encoding="utf-8"))):
             return True
     return False
@@ -112,12 +121,14 @@ def stars(sport):
     return json.loads(path.read_text(encoding="utf-8")).get(sport, {}) if path.exists() else {}
 
 
-def shortlist(sport, players, plain):
-    """Players who could be featured, biggest drop first. players: name, price, avg, league_rank."""
+def shortlist(sport, players, plain, kind):
+    """Players who could be featured, biggest drop (or rise) first. players: name, price, avg, league_rank."""
     named = {plain(k): v for k, v in stars(sport).items()}
     out = []
     for p in players:
-        if p["avg"] <= MIN_AVG or 1 - p["price"] / p["avg"] < MIN_DROP:
+        if p["avg"] <= MIN_AVG:
+            continue
+        if (p["price"] / p["avg"] - 1 < MIN_RISE) if kind == "best" else (1 - p["price"] / p["avg"] < MIN_DROP):
             continue
         if named:
             if plain(p["name"]) not in named:
@@ -129,7 +140,7 @@ def shortlist(sport, players, plain):
             claim = {"claim": f"a top {number(TOP_N)} player on {SPORTS[sport]['say']} this season",
                      "short": f"Top {TOP_N} on {SPORTS[sport]['brand']}."}
         out.append({**p, **claim})
-    return sorted(out, key=lambda p: p["price"] / p["avg"])
+    return sorted(out, key=lambda p: p["price"] / p["avg"], reverse=kind == "best")
 
 
 def number(n):
@@ -167,7 +178,7 @@ def shots(page, games=3):
     return (made, tried) if tried else None
 
 
-def gather_hoops(browser, today):
+def gather_hoops(browser, today, kind):
     import reels
     page, store, players, summaries, matches = reels.fetch_league(browser)
     season = max(s["season"] for s in summaries)
@@ -185,7 +196,7 @@ def gather_hoops(browser, today):
                          "abbr": (p.get("teams") or {}).get("abbr"), "day": max(g["d"] for g in s["recent"])[:10],
                          "league_rank": sum(a > avg for a in avgs) + 1})
     chosen = []
-    for p in shortlist("bithoops", everyone, reels.plain):
+    for p in shortlist("bithoops", everyone, reels.plain, kind):
         games = reels.team_games(p, matches)
         if not games or p["day"] != games[-1]["match_date"][:10] or (today - date.fromisoformat(p["day"])).days > 10:
             continue                                        # sat out, or hasn't played lately
@@ -204,7 +215,7 @@ def gather_hoops(browser, today):
     return chosen, avgs, bins, max((p["day"] for p in everyone), default=None)
 
 
-def gather_panel(browser, sport, today):
+def gather_panel(browser, sport, today, kind):
     """BitFooty and BitFutbol, from the Market page and player panels."""
     import reel_sports
     import reels
@@ -214,7 +225,7 @@ def gather_panel(browser, sport, today):
     hurt = reel_sports.injured(browser, sport, reels.plain)
     everyone = [{**p, "league_rank": sum(a > p["avg"] for a in avgs) + 1} for p in found if not hurt(p["name"])]
     chosen, played = [], [m["match_date"][:10] for m in store["matches"].values() if m.get("status") == "completed"]
-    for p in shortlist(sport, everyone, reels.plain):
+    for p in shortlist(sport, everyone, reels.plain, kind):
         try:
             detail = reel_sports.fetch_player(page, sport, p["name"])
             if not detail or len(detail["history"]) < 5 or len(detail["games"]) < 3 \
@@ -233,19 +244,19 @@ def gather_panel(browser, sport, today):
     return chosen, avgs, bins, max(played, default=None)
 
 
-def gather(sport, today):
+def gather(sport, today, kind="worst"):
     """Everything the video needs, or None if there aren't three players to show."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        chosen, avgs, bins, latest = (gather_hoops(browser, today) if sport == "bithoops"
-                              else gather_panel(browser, sport, today))
+        chosen, avgs, bins, latest = (gather_hoops(browser, today, kind) if sport == "bithoops"
+                              else gather_panel(browser, sport, today, kind))
         browser.close()
     if len(chosen) < 3:
         print(f"Only {len(chosen)} players fit the rules today")
         return None
     top = chosen[0]
-    return {"sport": sport, "date": today.isoformat(), "players": chosen[::-1],          # #3, #2, #1
+    return {"sport": sport, "kind": kind, "date": today.isoformat(), "players": chosen[::-1],          # #3, #2, #1
             "latest": latest,
             "bins": bins, "total": len(avgs), "behind": sum(a < top["avg"] for a in avgs)}
 
@@ -257,7 +268,8 @@ def money(v):
 
 
 def drop_of(p):
-    return round((1 - p["price"] / p["avg"]) * 100)
+    """How far from his season average, as a whole percentage (below it, or above it for the best form)."""
+    return round(abs(1 - p["price"] / p["avg"]) * 100)
 
 
 def script(d):
@@ -273,31 +285,34 @@ def script(d):
         spoken[key], shown[key] = say, show or written(say)
 
     ending = opening(today)
+    best = d.get("kind") == "best"
+    form, claim_to = ("best", s["hot"]) if best else ("worst", s["cant"])
     line("hook",
-         f"Which three {s['league']} stars are in the worst form {ending} Number one is {first['claim']}, "
-         f"and right now he {s['cant']}.",
-         written(f"Which 3 {s['league']} stars are in the worst form {ending} #1 is {first['claim']}, "
-                 f"and right now he {s['cant']}."))
-    line("how", f"So how do we measure these drop offs? {s['say']} gives every player a value for their recent form. "
+         f"Which three {s['league']} stars are in the {form} form {ending} Number one is {first['claim']}, "
+         f"and right now he {claim_to}.",
+         written(f"Which 3 {s['league']} stars are in the {form} form {ending} #1 is {first['claim']}, "
+                 f"and right now he {claim_to}."))
+    measure = "who's flying" if best else "these drop offs"
+    line("how", f"So how do we measure {measure}? {s['say']} gives every player a value for their recent form. "
                 "We compare it with their season average.",
-         f"So how do we measure these drop-offs? {s['brand']} gives every player a value for their recent form. "
+         f"So how do we measure {measure.replace('drop offs', 'drop-offs')}? {s['brand']} gives every player a value for their recent form. "
          "We compare it with their season average.")
     for key, p, lead, lead_shown in (("p3", third, "So who's number three?", "So who's #3?"),
                                      ("p2", second, "At number two,", "At #2,")):
-        line(key, f"{lead} {p['name']}, {p['claim']}, is down {words(drop_of(p))} percent from his season average "
+        line(key, f"{lead} {p['name']}, {p['claim']}, is {'up' if best else 'down'} {words(drop_of(p))} percent {'on' if best else 'from'} his season average "
                   f"of {spoken_money(p['avg'])}.",
-             written(f"{lead_shown} {p['name']}, {p['claim']}, is down {drop_of(p)}% from his season average "
+             written(f"{lead_shown} {p['name']}, {p['claim']}, is {'up' if best else 'down'} {drop_of(p)}% {'on' if best else 'from'} his season average "
                      f"of {money(p['avg'])}."))
     made = first.get("shots")
-    if made and made[0] / made[1] < 0.42:
-        line("shoot", f"Now number one. So just how bad has he been? He's shooting {words(made[0])} from "
+    if made and (made[0] / made[1] >= 0.48 if best else made[0] / made[1] < 0.42):
+        line("shoot", f"Now number one. So just how {'good' if best else 'bad'} has he been? He's shooting {words(made[0])} from "
                       f"{words(made[1])} in his last three games.",
-             f"Now #1. So just how bad has he been? He's shooting {made[0]} from {made[1]} in his last 3 games.")
+             f"Now #1. So just how {'good' if best else 'bad'} has he been? He's shooting {made[0]} from {made[1]} in his last 3 games.")
     else:
         a, b, c = first["last3"]
-        line("shoot", f"Now number one. So just how bad has he been? His last three games were worth "
+        line("shoot", f"Now number one. So just how {'good' if best else 'bad'} has he been? His last three games were worth "
                       f"{spoken_money(a)}, {spoken_money(b)} and {spoken_money(c)}.",
-             f"Now #1. So just how bad has he been? His last 3 games were worth {money(a)}, {money(b)} and {money(c)}.")
+             f"Now #1. So just how {'good' if best else 'bad'} has he been? His last 3 games were worth {money(a)}, {money(b)} and {money(c)}.")
     bucket = next((n for n in (10, 25, 50, 100, 150, 200) if first["league_rank"] <= n), None)
     rank = f" That puts him in the top {words(bucket)} in the league." if bucket else ""
     line("rate", f"But how good is he normally? Using the {s['say']} rating system, he's averaging "
@@ -308,34 +323,45 @@ def script(d):
     against = ("well below the ten dollar mark of an average performance" if price < 8 else
                "below the ten dollar mark of an average performance" if price < 10 else
                "a long way short of his usual level")
-    line("now", f"However, right now he's down to {spoken_money(price)}, {against}.",
-         f"However, right now he's down to {money(price)}, {against.replace('ten dollar', '$10')}.")
+    lead, way = ("And", "up") if best else ("However,", "down")
+    if best:
+        against = ("more than double the ten dollar mark of an average performance" if price >= 20 else
+                   "well above the ten dollar mark of an average performance" if price >= 12 else
+                   "well above his usual level")
+    line("now", f"{lead} right now he's {way} to {spoken_money(price)}, {against}.",
+         f"{lead} right now he's {way} to {money(price)}, {against.replace('ten dollar', '$10')}.")
     big = "massive" if drop_of(first) >= 40 else "hefty"
-    line("fall", f"How big is that fall? A {big} {words(drop_of(first))} percent.",
-         f"How big is that fall? A {big} {drop_of(first)}%.")
+    what = "jump" if best else "fall"
+    line("fall", f"How big is that {what}? A {big} {words(drop_of(first))} percent.",
+         f"How big is that {what}? A {big} {drop_of(first)}%.")
     line("who", f"So who is it? It's {first['name']}.")
-    line("cta", f"Think he'll bounce back? Make your call on {s['say']} dot com.",
-         f"Think he'll bounce back? Make your call on {s['brand']}.com.")
+    ask = "Think he can keep it going?" if best else "Think he'll bounce back?"
+    line("cta", f"{ask} Make your call on {s['say']} dot com.",
+         f"{ask} Make your call on {s['brand']}.com.")
     return spoken, shown
 
 
 def caption(d):
     s, first = SPORTS[d["sport"]], d["players"][-1]
     claim = first["claim"].replace("All Star", "All-Star").replace(s["say"], s["brand"])
-    return (f"Which 3 {s['league']} stars are in the worst form {opening(date.fromisoformat(d['date']))} "
-            "\U0001F4C9\n\n"
-            f"#1 is {claim}, and right now he {s['cant']}.\n\n"
-            f"Think he'll bounce back? Make your call on {s['brand']}.com and tell us below \U0001F447\n\n"
+    best = d.get("kind") == "best"
+    form, state, icon, ask = (("best", s["hot"], "\U0001F4C8", "Think he can keep it going?") if best
+                              else ("worst", s["cant"], "\U0001F4C9", "Think he'll bounce back?"))
+    return (f"Which 3 {s['league']} stars are in the {form} form {opening(date.fromisoformat(d['date']))} "
+            f"{icon}\n\n"
+            f"#1 is {claim}, and right now he {state}.\n\n"
+            f"{ask} Make your call on {s['brand']}.com and tell us below \U0001F447\n\n"
             "Play free at bitfandom.com. No real money required.")
 
 
 # ---------- the pictures ----------
 
-def cutouts(sport):
+def cutouts(sport, kind="worst"):
     """Three different gold silhouettes for #3, #2 and #1. Stock poses, so they give nothing away."""
     from PIL import Image
-    folder = ROOT / sport / "sell"
-    wanted = [folder / f"BitHoops_Sell_{n}.png" for n in (1, 7, 4)]
+    pose = "buy" if kind == "best" else "sell"
+    folder = ROOT / sport / pose
+    wanted = [folder / f"BitHoops_{pose.title()}_{n}.png" for n in (1, 7, 4)]
     if not all(p.exists() for p in wanted):
         wanted = random.sample(sorted(folder.glob("*.png")), 3)
     out = []
@@ -373,14 +399,14 @@ def panel(y, h):
     return f'<rect x="70" y="{y}" width="940" height="{h}" rx="36" fill="#141724" stroke="#2A3044" stroke-width="2"/>'
 
 
-def history(values, avg, x0=140, y0=920, w=800, h=400, delay=0.5):
+def history(values, avg, x0=140, y0=920, w=800, h=400, delay=0.5, tone="#E5534B"):
     hi = max(avg, max(values)) * 1.12
     lo = min(min(values) - avg * 0.18, 0 if min(values) < 0 else max(min(values) - avg * 0.18, 0))
     Y = lambda v: y0 + h - (v - lo) / (hi - lo) * h
     pts = [(x0 + i * w / (len(values) - 1), Y(v)) for i, v in enumerate(values)]
     under = " ".join(f"L{x:.0f} {y:.0f}" for x, y in pts)
     o = (f'<path class="fade" data-d="{delay + 1.5}" d="M{x0} {Y(avg):.0f} {under} L{x0 + w} {Y(avg):.0f} Z" '
-         f'fill="#E5534B" opacity=".22"/>')
+         f'fill="{tone}" opacity=".22"/>')
     o += (f'<line class="fade" data-d="{delay}" x1="{x0}" x2="{x0 + w}" y1="{Y(avg):.0f}" y2="{Y(avg):.0f}" '
           f'stroke="#C9CEDD" stroke-width="5" stroke-dasharray="18 14"/>')
     o += T(x0 + w, Y(avg) - 18, f"SEASON AVG {money(avg)}", 28, "#C9CEDD", "end", "fade", f'data-d="{delay}"')
@@ -392,7 +418,7 @@ def history(values, avg, x0=140, y0=920, w=800, h=400, delay=0.5):
     return o + T(x0, y0 + h + 55, "VALUE, LAST 5 GAMES", 26)
 
 
-def bounce(values, avg, name):
+def bounce(values, avg, name, best=False):
     """His real form, then a green arrow up and a red arrow down that keep moving while the question is asked."""
     hi, lo = max(avg, max(values)), min(min(values), 0)
     Y = lambda v: 1010 - (v - lo) / (hi - lo) * 300
@@ -400,12 +426,13 @@ def bounce(values, avg, name):
     x, y = pts[-1]
     o = panel(590, 530) + T(110, 645, f"{name.upper()} · LAST 5 GAMES", 28)
     o += (f'<line x1="120" x2="960" y1="{Y(avg):.0f}" y2="{Y(avg):.0f}" stroke="#C9CEDD" stroke-width="5" '
-          'stroke-dasharray="18 14"/>') + T(120, Y(avg) - 16, f"SEASON AVG {money(avg)}", 26, "#C9CEDD")
+          'stroke-dasharray="18 14"/>') + T(120, Y(avg) + (36 if best else -16), f"SEASON AVG {money(avg)}", 26, "#C9CEDD")
     o += line_path(pts, "#DA874C", 0.2, 1.3)
     for i, (px, py) in enumerate(pts):
         o += dot(px, py, "#DA874C", 0.2 + 1.3 * i / 4, 13)
     o += T(x, y + 62, money(values[-1]), 40, "#DA874C", "middle", "fade", 'data-d="1.4"')
-    for tx, ty, col in ((945, max(Y(avg) - 30, 690), "#3BD27A"), (945, min(y + 100, 1085), "#E5534B")):
+    up, down = (y - 80, Y(avg) + 30) if best else (max(Y(avg) - 30, 690), min(y + 100, 1085))
+    for tx, ty, col in ((945, up, "#3BD27A"), (945, down, "#E5534B")):
         dx, dy = tx - x, ty - y
         size = (dx * dx + dy * dy) ** .5
         ux, uy = dx / size, dy / size
@@ -459,7 +486,7 @@ def court(made, tried):
     return svg(o + T(540, 1318, "Makes and misses, not shot locations", 22, anchor="middle"))
 
 
-def last_games(values, avg):
+def last_games(values, avg, tone="#E5534B"):
     hi, lo = max(avg, max(values)) * 1.15, min(min(values), 0)
     Y = lambda v: 1240 - (v - lo) / (hi - lo) * 620
     o = panel(520, 820)
@@ -468,9 +495,37 @@ def last_games(values, avg):
     for i, v in enumerate(values):
         x, top, base = 190 + i * 260, min(Y(v), Y(0)), max(Y(v), Y(0))
         o += (f'<rect class="grow" data-d="{0.4 + i * 0.5}" x="{x}" y="{top:.0f}" width="180" '
-              f'height="{max(base - top, 6):.0f}" rx="14" fill="#E5534B"/>')
+              f'height="{max(base - top, 6):.0f}" rx="14" fill="{tone}"/>')
         o += T(x + 90, top - 20, money(v), 40, "#fff", "middle", "fade", f'data-d="{0.8 + i * 0.5}"')
     return svg(o + T(540, 1310, "HIS LAST 3 GAMES", 26, anchor="middle"))
+
+
+def surge_screen():
+    """The mirror image of drop_screen: form pulling away above the season average."""
+    Y = [900, 930, 885, 910, 860, 790, 720, 650, 590]
+    X = [130 + i * 102 for i in range(9)]
+    under = " ".join(f"L{x} {y}" for x, y in zip(X[3:], Y[3:]))
+    o = panel(470, 620) + f'<path class="fade" data-d="2.6" d="M436 910 {under} L946 910 Z" fill="#3BD27A" opacity=".25"/>'
+    o += '<line class="fade" data-d="0.3" x1="130" x2="946" y1="910" y2="910" stroke="#C9CEDD" stroke-width="6" stroke-dasharray="18 14"/>'
+    o += T(946, 970, "SEASON AVERAGE", 30, "#C9CEDD", "end") + line_path(list(zip(X, Y)), "#DA874C", 0.8, 2.2)
+    for i, (x, y) in enumerate(zip(X, Y)):
+        o += dot(x, y, "#DA874C", 0.8 + 2.2 * i / 8, 12)
+    o += dot(X[-1], Y[-1], "#DA874C", 0, 16, "pulse") + T(130, 560, "RECENT FORM", 30, "#DA874C")
+    o += ('<g class="fade" data-d="3.1"><line x1="946" x2="946" y1="885" y2="640" stroke="#3BD27A" stroke-width="10"/>'
+          '<path d="M925 655 L946 617 L967 655 Z" fill="#3BD27A"/>' + T(915, 540, "SURGE", 44, "#3BD27A", "end") + '</g>')
+    return svg(o)
+
+
+def rise_bars(avg, price):
+    top = max(avg, price)
+    H = lambda v: max(v, 0.15) / top * 540
+    base = 1190
+    o = panel(560, 720)
+    o += f'<rect class="grow" data-d="0.2" x="170" y="{base - H(avg):.0f}" width="300" height="{H(avg):.0f}" rx="18" fill="#8B91A7"/>'
+    o += f'<rect class="grow" data-d="1.0" x="610" y="{base - H(price):.0f}" width="300" height="{H(price):.0f}" rx="18" fill="#DA874C"/>'
+    o += T(760, base - H(price) + 90, f"+{money(price - avg)}", 64, "#0B0D14", "middle", "fade", 'data-d="2.0"')
+    o += T(320, 1245, f"SEASON {money(avg)}", 32, "#C9CEDD", "middle") + T(760, 1245, f"NOW {money(price)}", 32, "#DA874C", "middle")
+    return svg(o)
 
 
 def league(bins, avg, behind, total):
@@ -543,7 +598,7 @@ JS = """const $=i=>document.getElementById(i),cl=x=>Math.min(Math.max(x,0),1),ea
 function render(t){let k=KEYS[0];for(const x of KEYS)if(t>=AT[x]-0.3)k=x;
 for(const x of KEYS)$(x).style.display=x===k?'block':'none';const s=$(k),u=t-AT[k]+0.3;
 [...s.children].forEach((e,i)=>{const p=ease((u-i*0.07)/0.35);if(k!=='hook'){e.style.opacity=p;e.style.translate=`0 ${40*(1-p)}px`}});
-s.querySelectorAll('.score').forEach(e=>e.textContent='-'+Math.round(e.dataset.n*ease((u-0.9)/1.2))+'%');
+s.querySelectorAll('.score').forEach(e=>e.textContent=(e.dataset.sign||'-')+Math.round(e.dataset.n*ease((u-0.9)/1.2))+'%');
 s.querySelectorAll('.q').forEach(e=>{const p=k==='hook'?ease((t-DUR[k]*0.45)/0.3):ease((t-AT[k])/0.3);e.style.opacity=p;e.style.translate='0 0';e.style.scale=0.8+0.2*p+0.05*Math.sin(Math.PI*p)});
 s.querySelectorAll('.badge').forEach(e=>{const i=+e.dataset.i,x=t-(DUR[k]*0.45+i*0.55),p=cl(x/0.3);
  e.style.opacity=cl(x/0.08);e.style.scale=p<1?1.3-0.3*p*p:1+0.035*Math.sin(t*4+i*2);
@@ -599,7 +654,9 @@ def badges(p):
 def screens(d):
     s = SPORTS[d["sport"]]
     third, second, first = d["players"]
-    sils = cutouts(d["sport"])
+    best = d.get("kind") == "best"
+    tone, sign = ("#3BD27A", "+") if best else ("#E5534B", "-")
+    sils = cutouts(d["sport"], d.get("kind", "worst"))
     today = date.fromisoformat(d["date"])
     kick = lambda t: f'<div class="k">{t}</div>'
     face = lambda i, top, left, size: (f'<div class="face" style="top:{top}px;left:{left}px;width:{size}px;height:{size}px">'
@@ -612,13 +669,14 @@ def screens(d):
                  f'<div class="disc"><img src="{sils[i]}"><span>?</span></div><b>#{n}</b></div>')
     ring = ('<svg class="ring" style="position:absolute;left:330px;top:700px" width="420" height="420"><circle cx="210" cy="210" '
             'r="200" fill="none" stroke="#E8B23D" stroke-width="6" stroke-dasharray="90 60" opacity=".8"/></svg>')
-    stars_only = "All-Stars only. " if d["sport"] == "bithoops" and stars(d["sport"]) else "The biggest drops. "
+    stars_only = "All-Stars only. " if d["sport"] == "bithoops" and stars(d["sport"]) else f"The biggest {'rises' if best else 'drops'}. "
     out = {"hook": kick(f"{s['league'].upper()} · {'FORM CHECK' if mid_month(today) else when(today).replace('the ', '').upper()}")
-           + f'<h1 style="top:290px;font-size:{fit(s["league"] + " stars", 118, 1500)}px">3 {s["league"]} stars<br>in the <em>worst<br>form</em></h1>'
+           + f'<h1 style="top:290px;font-size:{fit(s["league"] + " stars", 118, 1500)}px">3 {s["league"]} stars<br>in the <em>{'best' if best else 'worst'}<br>form</em></h1>'
            + trio
            + badges(first)
            + f'<div class="small" style="top:668px;font-size:30px">{stars_only}Injured players left out.</div>' + ring,
-           "how": kick("HOW WE MEASURE IT") + '<h1 style="top:290px;font-size:100px">The <em>drop-off</em></h1>' + drop_screen()
+           "how": kick("HOW WE MEASURE IT") + f'<h1 style="top:290px;font-size:100px">The <em>{"surge" if best else "drop-off"}</em></h1>'
+           + (surge_screen() if best else drop_screen())
            + '<div class="txt card" style="top:1130px;font-size:44px;border-left-color:#DA874C">Recent form <span style="color:#8B91A7">vs</span> season average<p><b style="color:#E8B23D">$10</b> = an average performance</p></div>'}
 
     for key, rank, i, p in (("p3", 3, 0, third), ("p2", 2, 1, second)):
@@ -626,17 +684,18 @@ def screens(d):
         out[key] = (kick(f"#{rank}") + '<div class="panel"></div>' + face(i, 330, 115, 230)
                     + f'<div class="first" style="left:385px;top:375px;font-size:{fit(claim, 28, 750)}px">{claim}</div>'
                     + f'<div class="name" style="left:382px;top:420px;font-size:{fit(p["name"], 66, 1000)}px">{p["name"]}</div>'
-                    + f'<div class="score" data-n="{drop_of(p)}" style="top:585px;font-size:190px">0%</div>'
-                    + '<div class="lab" style="top:805px">BELOW HIS SEASON AVERAGE</div>' + svg(history(p["values"], p["avg"])))
+                    + f'<div class="score" data-n="{drop_of(p)}" data-sign="{sign}" style="top:585px;font-size:190px;color:{tone}">0%</div>'
+                    + f'<div class="lab" style="top:805px">{"ABOVE" if best else "BELOW"} HIS SEASON AVERAGE</div>'
+                    + svg(history(p["values"], p["avg"], tone=tone)))
 
     made = first.get("shots")
-    if made and made[0] / made[1] < 0.42:
+    if made and (made[0] / made[1] >= 0.48 if best else made[0] / made[1] < 0.42):
         out["shoot"] = (kick("NOW #1") + f'<h1 class="num" data-d="0.4" data-v="{made[0]}" data-suf="/{made[1]}" '
-                        f'style="top:275px;font-size:180px;text-align:center;color:#E5534B">0/{made[1]}</h1>'
+                        f'style="top:275px;font-size:180px;text-align:center;color:{tone}">0/{made[1]}</h1>'
                         '<div class="small" style="top:462px;text-align:center;font-size:34px">Shooting, last 3 games</div>' + court(*made))
     else:
-        out["shoot"] = (kick("NOW #1") + '<h1 style="top:300px;font-size:96px;text-align:center">Just how <i>bad?</i></h1>'
-                        + last_games(first["last3"], first["avg"]))
+        out["shoot"] = (kick("NOW #1") + f'<h1 style="top:300px;font-size:96px;text-align:center">Just how <i>{"good" if best else "bad"}?</i></h1>'
+                        + last_games(first["last3"], first["avg"], tone))
 
     out["rate"] = (kick("HIS NORMAL LEVEL") + '<div class="small" style="top:300px">Season average</div>'
                    f'<h1 class="num" data-d="0.3" data-v="{first["avg"]}" data-pre="$" data-dp="2" style="top:360px;font-size:200px;color:#E8B23D">$0.00</h1>'
@@ -648,16 +707,16 @@ def screens(d):
                      for i, (n, r, c) in enumerate((("All-Time", "$40+", "#F6D97A"), ("Superstar", "$30 to $40", "#4FD1E8"),
                                                     ("Elite", "$20 to $30", "#3BD27A"), ("Good", "$10 to $20", "#E8B23D"),
                                                     ("Poor", "$0 to $10", "#A9AFC6"), ("Bad", "under $0", "#E5534B"))))
-    out["now"] = (kick("HOWEVER") + '<div class="small" style="top:300px">Right now</div>'
+    out["now"] = (kick("AND NOW" if best else "HOWEVER") + '<div class="small" style="top:300px">Right now</div>'
                   f'<h1 style="top:360px;font-size:230px;color:#DA874C">{money(price)}</h1>'
                   f'<div style="position:absolute;left:70px;top:680px;width:940px">{ladder}</div>')
 
     big = "A MASSIVE" if drop_of(first) >= 40 else "A HEFTY"
-    out["fall"] = (kick("THE FALL")
+    out["fall"] = (kick("THE JUMP" if best else "THE FALL")
                    + f'<div class="small slam" style="top:275px;text-align:center;color:#fff;font-size:56px;letter-spacing:10px">{big}</div>'
-                   + f'<h1 class="slam" style="top:335px;font-size:220px;line-height:1;text-align:center;color:#E5534B;text-shadow:0 0 50px #E5534B99">{drop_of(first)}%</h1>'
-                   + fall_bars(first["avg"], price)
-                   + '<div class="q" style="top:1320px;font-size:48px;padding:16px">How <em>big</em> is that fall?</div>')
+                   + f'<h1 class="slam" style="top:335px;font-size:220px;line-height:1;text-align:center;color:{tone};text-shadow:0 0 50px {tone}99">{drop_of(first)}%</h1>'
+                   + (rise_bars if best else fall_bars)(first["avg"], price)
+                   + f'<div class="q" style="top:1320px;font-size:48px;padding:16px">How <em>big</em> is that {"jump" if best else "fall"}?</div>')
 
     parts = first["name"].split(" ", 1)
     out["who"] = (kick("#1")
@@ -665,8 +724,9 @@ def screens(d):
                   '<div class="gone" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:220px;font-weight:900;text-shadow:0 0 30px #000">?</div></div>'
                   + f'<h1 class="late" style="top:1010px;font-size:{fit(max(parts, key=len), 180, 1500)}px;text-align:center"><em>{"<br>".join(parts)}</em></h1>')
 
-    out["cta"] = (kick("YOUR CALL") + '<h1 style="top:290px;font-size:120px">Think he\'ll<br><i>bounce back?</i></h1>'
-                  + bounce(first["values"], first["avg"], first["name"])
+    out["cta"] = (kick("YOUR CALL") + ('<h1 style="top:290px;font-size:120px">Can he<br><i>keep it going?</i></h1>' if best else
+                  '<h1 style="top:290px;font-size:120px">Think he\'ll<br><i>bounce back?</i></h1>')
+                  + bounce(first["values"], first["avg"], first["name"], best)
                   + f'<div class="logo" style="top:1160px;padding:30px 0"><img src="{logo}"><span>.com</span></div>'
                   + '<div class="small" style="top:1365px;text-align:center;font-size:36px">Play free. In-game currency only.</div>')
     return out
@@ -712,6 +772,8 @@ def page(d, shown, dur, at, end):
             + f"const KEYS={json.dumps(list(shown))},DUR={json.dumps(dur)},AT={json.dumps(at)},CH={json.dumps(chunks)},END={end};"
             + JS + "</script>")
     accent = reel_video.ACCENT[d["sport"]]        # drawn in BitHoops orange: swap it for the other sports
+    if d.get("kind") == "best":
+        html = html.replace("background:#E5534B;opacity:0", "background:#3BD27A;opacity:0")
     return html.replace("#DA874C", accent)
 
 
@@ -797,20 +859,21 @@ def build():
     now = datetime.now(MELBOURNE)
     today = now.date()
     sport = os.environ.get("SPORT") or "bithoops"
+    kind = os.environ.get("KIND") or "worst"
     if not preview:
         if due(today) != sport:
             print(f"{sport}'s video isn't due today, or it isn't switched on yet")
             return
-        if posted_today(today):
+        if posted_today(today, (kind,)):
             print("Already posted today")
             return
-    d = gather(sport, today)
+    d = gather(sport, today, kind)
     if not d:
         if preview:
             sys.exit("Not enough players fit the rules to make a video")
         print("::warning::No form video today: not enough players fit the rules")
         return
-    if not preview and nothing_new(d["latest"], last_posted(sport)):
+    if not preview and nothing_new(d["latest"], last_posted(sport, kind)):
         print(f"No {sport} games since the last video, so nothing is posted")
         return
     OUT.mkdir(exist_ok=True)
@@ -818,9 +881,9 @@ def build():
     first = d["players"][-1]
     (OUT / "caption.txt").write_text(caption(d), encoding="utf-8")
     info = {"at": today.isoformat(), "slot": "pm", "id": first["id"], "name": first["name"], "verdict": "NONE",
-            "intro": "worst", "closer": None, "format": "worst"}
+            "intro": kind, "closer": None, "format": kind}
     (OUT / "info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"{sport}: {', '.join(p['name'] for p in d['players'])}, {seconds:.0f} seconds")
+    print(f"{sport} {kind} form: {', '.join(p['name'] for p in d['players'])}, {seconds:.0f} seconds")
     output(ready="true", post="false" if preview else "true")
 
 
@@ -828,7 +891,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "due":
         now = datetime.now(MELBOURNE)
         sport = os.environ.get("SPORT") or due(now.date())
-        go = bool(sport) and (bool(os.environ.get("PREVIEW")) or (due(now.date()) == sport and not posted_today(now.date())))
+        kind = os.environ.get("KIND") or "worst"
+        go = bool(sport) and (bool(os.environ.get("PREVIEW"))
+                              or (due(now.date()) == sport and not posted_today(now.date(), (kind,))))
         print(f"Form video today: {sport if go else 'none'}")
         output(go="true" if go else "false", sport=sport or "")
     else:
