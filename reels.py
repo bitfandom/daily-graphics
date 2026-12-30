@@ -639,17 +639,14 @@ def pick_panel(browser, preview, today, posted):
     return chosen
 
 
-DAYS_BETWEEN = 2                      # a daily Reel every second day, to save voice credits
+# Days with something else already posting: Monday (carousel), Tuesday (Tuesday Targets), Friday (The Fandom Table).
+# The best and worst form video days are covered by worst_form.stand_down.
+BUSY_DAYS = (0, 1, 4)                  # 0 is Monday
 
 
 def daily_only(posted):
     """Past daily Reels, leaving out the best and worst form videos."""
     return [x for x in posted if x.get("format") not in ("worst", "best")]
-
-
-def too_soon(posted, today):
-    past = daily_only(posted)
-    return bool(past) and (today - date.fromisoformat(past[-1]["at"])).days < DAYS_BETWEEN
 
 
 def next_format(posted):
@@ -745,8 +742,8 @@ def build():
         elif any(x["at"] == today.isoformat() for x in posted):   # one Reel a day
             print("Today's Reel has already been posted")
             return
-        elif scheduled and too_soon(posted, today):
-            print("Reels go out every second day, so none today")
+        elif scheduled and today.weekday() in BUSY_DAYS:
+            print("Something else posts today, so no daily Reel")
             return
     if not preview and not weekly_picks.month_open(SITE, today):
         print("Off season")
