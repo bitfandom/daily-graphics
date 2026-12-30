@@ -1,4 +1,4 @@
-name: Worst Form Video
+name: Best and Worst Form Videos
 on:
   schedule:                     # Melbourne times. Checks the date and only acts on the 13th to 15th and the last 3 days of a month
     - cron: "7 18 13-15,26-31 * *"    # 6.07pm, after the NBA games
@@ -11,6 +11,10 @@ on:
         type: choice
         options: [bithoops, bitfooty, bitfutbol]
         required: true
+      kind:
+        type: choice
+        options: [both, worst, best]
+        default: both
       preview:
         description: "Preview only (never posts)"
         type: boolean
@@ -19,11 +23,18 @@ permissions:
   contents: write
 env:
   PREVIEW: ${{ inputs.preview && '1' || '' }}
+concurrency: worst-form
 jobs:
   reel:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    concurrency: worst-form
+    strategy:
+      fail-fast: false
+      max-parallel: 1           # the worst form video first, then the best
+      matrix:
+        kind: ${{ fromJSON(inputs.kind && inputs.kind != 'both' && format('["{0}"]', inputs.kind) || '["worst","best"]') }}
+    env:
+      KIND: ${{ matrix.kind }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,14 +95,14 @@ jobs:
         if: ${{ failure() && steps.due.outputs.go == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.kind }}
           path: "bit*_reels.png"
           if-no-files-found: ignore
       - name: Keep a copy to watch
         if: ${{ steps.due.outputs.go == 'true' && steps.build.outputs.ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: reel
+          name: reel-${{ matrix.kind }}
           path: reel_out
           retention-days: 14
       - name: Put the video online for Instagram
@@ -103,11 +114,11 @@ jobs:
           cp reel_out/reel.mp4 reel_out/cover.jpg "$work"
           url="https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
           cd "$work"
-          git init -q -b "media-$SPORT"
+          git init -q -b "media-$SPORT-$KIND"
           git config user.name "daily-graphics"
           git config user.email "actions@users.noreply.github.com"
           git add . && git commit -qm "Reel files"
-          git push -qf "$url" "media-$SPORT"
+          git push -qf "$url" "media-$SPORT-$KIND"
           echo "base=https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Post the Reel
         if: ${{ steps.due.outputs.go == 'true' && steps.build.outputs.post == 'true' }}
@@ -117,8 +128,8 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Send to TikTok and YouTube
-        # preview runs save drafts in Buffer. Real posts only once the SOCIALS_LIVE variable is "yes"
-        if: ${{ !cancelled() && steps.due.outputs.go == 'true' && (steps.media.outcome == 'success' && (inputs.preview || vars.SOCIALS_LIVE == 'yes')) }}
+        # worst form only (free Buffer allows one YouTube Short a day). Preview runs save drafts in Buffer. Real posts only once the SOCIALS_LIVE variable is "yes"
+        if: ${{ !cancelled() && matrix.kind == 'worst' && steps.due.outputs.go == 'true' && (steps.media.outcome == 'success' && (inputs.preview || vars.SOCIALS_LIVE == 'yes')) }}
         run: python socials.py
         env:
           PREVIEW: ${{ inputs.preview && '1' || '' }}
