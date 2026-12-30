@@ -53,5 +53,15 @@
     "intro": "worst",
     "closer": null,
     "format": "worst"
+  },
+  {
+    "at": "2026-12-30",
+    "slot": "pm",
+    "id": "0abf17dd-0786-455a-b4d5-320a5f2e690c",
+    "name": "Reed Sheppard",
+    "verdict": "HOLD",
+    "intro": "rise1",
+    "closer": 1,
+    "format": "classic"
   }
 ]
