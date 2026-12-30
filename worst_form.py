@@ -1,4 +1,6 @@
-"""The month-end "3 stars in the worst form" Reel.
+"""The "3 stars in the worst form" Reel, mid-month and at month end.
+
+Only posts if a game has been played since the sport's last video.
 
     python worst_form.py due      which sport (if any) posts today
     python worst_form.py build    make the video, cover and caption in reel_out/   (SPORT=bithoops etc.)
@@ -22,12 +24,12 @@ ROOT = Path(__file__).parent
 MELBOURNE = ZoneInfo("Australia/Melbourne")
 OUT = Path("reel_out")
 
-# days_early: how many days before the last day of the month each sport posts
+# mid: the day of the month for the mid-month video. days_early: days before the last day for the month-end one
 SPORTS = {
-    "bithoops": dict(days_early=2, brand="BitHoops", say="Bit Hoops", league="NBA", cant="can't buy a bucket"),
-    "bitfutbol": dict(days_early=1, brand="BitFutbol", say="Bit Footbol", league="Premier League",
+    "bithoops": dict(mid=13, days_early=2, brand="BitHoops", say="Bit Hoops", league="NBA", cant="can't buy a bucket"),
+    "bitfutbol": dict(mid=14, days_early=1, brand="BitFutbol", say="Bit Footbol", league="Premier League",
                       cant="can't catch a break"),
-    "bitfooty": dict(days_early=0, brand="BitFooty", say="Bit Footy", league="AFL", cant="can't buy a kick"),
+    "bitfooty": dict(mid=15, days_early=0, brand="BitFooty", say="Bit Footy", league="AFL", cant="can't buy a kick"),
 }
 LIVE = {"bithoops", "bitfooty"}          # add "bitfutbol" here when its platform is live
 START = {"bithoops": date(2026, 12, 1), "bitfutbol": date(2027, 1, 1), "bitfooty": date(2027, 3, 1)}
@@ -40,12 +42,29 @@ TOP_N = 60              # sports with no list in worst_form_stars.json use the t
 # ---------- the calendar ----------
 
 def due(today):
-    """The sport whose turn it is today, or None."""
+    """The sport whose turn it is today, or None. Whether there is new data is checked when building."""
+    import weekly_picks
     last = (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     for sport, s in SPORTS.items():
-        if (last - today).days == s["days_early"] and sport in LIVE and today >= START[sport]:
+        if (today.day == s["mid"] or (last - today).days == s["days_early"]) and sport in LIVE \
+                and today >= START[sport] and weekly_picks.month_open(sport, today):
             return sport
     return None
+
+
+def last_posted(sport):
+    """The date of this sport's last video, or None."""
+    path = Path(f"history_reels_{sport}.json")
+    if not path.exists():
+        return None
+    days = [x["at"] for x in json.loads(path.read_text(encoding="utf-8")) if x.get("format") == "worst"]
+    return date.fromisoformat(max(days)) if days else None
+
+
+def nothing_new(latest, last):
+    """True if no game has been played since the last video (an international break, say).
+    latest: date of the newest game in the data. Games dated the day of a 6pm post are played after it."""
+    return last is not None and (latest is None or date.fromisoformat(latest) < last)
 
 
 def posted_today(today):
@@ -60,6 +79,15 @@ def posted_today(today):
 def stand_down(now):
     """One Reel a day: should the daily Reel skip this run?"""
     return posted_today(now.date()) or (due(now.date()) is not None and now.hour < 18)
+
+
+def mid_month(day):
+    return day.day <= 15
+
+
+def opening(day):
+    """The end of the hook: generic mid-month, named after the coming month at month end."""
+    return "right now?" if mid_month(day) else f"going into {when(day)}?"
 
 
 def when(day):
@@ -173,7 +201,7 @@ def gather_hoops(browser, today):
             print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
         if len(chosen) == 3:
             break
-    return chosen, avgs, bins
+    return chosen, avgs, bins, max((p["day"] for p in everyone), default=None)
 
 
 def gather_panel(browser, sport, today):
@@ -185,13 +213,16 @@ def gather_panel(browser, sport, today):
     avgs, bins = league_table(p["avg"] for p in found)
     hurt = reel_sports.injured(browser, sport, reels.plain)
     everyone = [{**p, "league_rank": sum(a > p["avg"] for a in avgs) + 1} for p in found if not hurt(p["name"])]
-    chosen = []
+    chosen, played = [], [m["match_date"][:10] for m in store["matches"].values() if m.get("status") == "completed"]
     for p in shortlist(sport, everyone, reels.plain):
         try:
             detail = reel_sports.fetch_player(page, sport, p["name"])
             if not detail or len(detail["history"]) < 5 or len(detail["games"]) < 3 \
                     or not reel_sports.played_last(sport, p, detail, store, today):
                 continue
+            if sport == "bitfutbol":                       # its game labels carry the date
+                label = detail["games"][0][0].split(" v ")[0]
+                played.append(datetime.strptime(label, "%b %d, %Y").date().isoformat())
             values = [v for _, v in detail["history"][-5:]]
             values[-1] = p["price"]
             chosen.append({**p, "values": values, "last3": [v for _, v in detail["games"][:3]][::-1], "shots": None})
@@ -199,7 +230,7 @@ def gather_panel(browser, sport, today):
             print(f"Could not open {p['name']}: {str(error).splitlines()[0]}")
         if len(chosen) == 3:
             break
-    return chosen, avgs, bins
+    return chosen, avgs, bins, max(played, default=None)
 
 
 def gather(sport, today):
@@ -207,7 +238,7 @@ def gather(sport, today):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        chosen, avgs, bins = (gather_hoops(browser, today) if sport == "bithoops"
+        chosen, avgs, bins, latest = (gather_hoops(browser, today) if sport == "bithoops"
                               else gather_panel(browser, sport, today))
         browser.close()
     if len(chosen) < 3:
@@ -215,6 +246,7 @@ def gather(sport, today):
         return None
     top = chosen[0]
     return {"sport": sport, "date": today.isoformat(), "players": chosen[::-1],          # #3, #2, #1
+            "latest": latest,
             "bins": bins, "total": len(avgs), "behind": sum(a < top["avg"] for a in avgs)}
 
 
@@ -240,11 +272,11 @@ def script(d):
     def line(key, say, show=None):
         spoken[key], shown[key] = say, show or written(say)
 
-    opening = f"going into {when(today)}?"
+    ending = opening(today)
     line("hook",
-         f"Which three {s['league']} stars are in the worst form {opening} Number one is {first['claim']}, "
+         f"Which three {s['league']} stars are in the worst form {ending} Number one is {first['claim']}, "
          f"and right now he {s['cant']}.",
-         written(f"Which 3 {s['league']} stars are in the worst form {opening} #1 is {first['claim']}, "
+         written(f"Which 3 {s['league']} stars are in the worst form {ending} #1 is {first['claim']}, "
                  f"and right now he {s['cant']}."))
     line("how", f"So how do we measure these drop offs? {s['say']} gives every player a value for their recent form. "
                 "We compare it with their season average.",
@@ -290,7 +322,7 @@ def script(d):
 def caption(d):
     s, first = SPORTS[d["sport"]], d["players"][-1]
     claim = first["claim"].replace("All Star", "All-Star").replace(s["say"], s["brand"])
-    return (f"Which 3 {s['league']} stars are in the worst form going into {when(date.fromisoformat(d['date']))}? "
+    return (f"Which 3 {s['league']} stars are in the worst form {opening(date.fromisoformat(d['date']))} "
             "\U0001F4C9\n\n"
             f"#1 is {claim}, and right now he {s['cant']}.\n\n"
             f"Think he'll bounce back? Make your call on {s['brand']}.com and tell us below \U0001F447\n\n"
@@ -581,7 +613,7 @@ def screens(d):
     ring = ('<svg class="ring" style="position:absolute;left:330px;top:700px" width="420" height="420"><circle cx="210" cy="210" '
             'r="200" fill="none" stroke="#E8B23D" stroke-width="6" stroke-dasharray="90 60" opacity=".8"/></svg>')
     stars_only = "All-Stars only. " if d["sport"] == "bithoops" and stars(d["sport"]) else "The biggest drops. "
-    out = {"hook": kick(f"{s['league'].upper()} · {when(today).replace('the ', '').upper()}")
+    out = {"hook": kick(f"{s['league'].upper()} · {'FORM CHECK' if mid_month(today) else when(today).replace('the ', '').upper()}")
            + f'<h1 style="top:290px;font-size:{fit(s["league"] + " stars", 118, 1500)}px">3 {s["league"]} stars<br>in the <em>worst<br>form</em></h1>'
            + trio
            + badges(first)
@@ -767,7 +799,7 @@ def build():
     sport = os.environ.get("SPORT") or "bithoops"
     if not preview:
         if due(today) != sport:
-            print(f"Today isn't {sport}'s month-end day, or it isn't switched on yet")
+            print(f"{sport}'s video isn't due today, or it isn't switched on yet")
             return
         if posted_today(today):
             print("Already posted today")
@@ -776,7 +808,10 @@ def build():
     if not d:
         if preview:
             sys.exit("Not enough players fit the rules to make a video")
-        print("::warning::No month-end video today: not enough players fit the rules")
+        print("::warning::No form video today: not enough players fit the rules")
+        return
+    if not preview and nothing_new(d["latest"], last_posted(sport)):
+        print(f"No {sport} games since the last video, so nothing is posted")
         return
     OUT.mkdir(exist_ok=True)
     seconds = make(d, OUT / "reel.mp4", OUT / "cover.jpg")
@@ -794,7 +829,7 @@ if __name__ == "__main__":
         now = datetime.now(MELBOURNE)
         sport = os.environ.get("SPORT") or due(now.date())
         go = bool(sport) and (bool(os.environ.get("PREVIEW")) or (due(now.date()) == sport and not posted_today(now.date())))
-        print(f"Month-end video today: {sport if go else 'none'}")
+        print(f"Form video today: {sport if go else 'none'}")
         output(go="true" if go else "false", sport=sport or "")
     else:
         build()
