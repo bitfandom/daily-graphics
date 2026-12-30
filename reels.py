@@ -639,6 +639,19 @@ def pick_panel(browser, preview, today, posted):
     return chosen
 
 
+DAYS_BETWEEN = 2                      # a daily Reel every second day, to save voice credits
+
+
+def daily_only(posted):
+    """Past daily Reels, leaving out the best and worst form videos."""
+    return [x for x in posted if x.get("format") not in ("worst", "best")]
+
+
+def too_soon(posted, today):
+    past = daily_only(posted)
+    return bool(past) and (today - date.fromisoformat(past[-1]["at"])).days < DAYS_BETWEEN
+
+
 def next_format(posted):
     """The story Reel and the mystery player Reel take turns, going by what was actually posted last."""
     wanted = (os.environ.get("FORMAT") or "auto").strip()
@@ -732,6 +745,9 @@ def build():
         elif any(x["at"] == today.isoformat() for x in posted):   # one Reel a day
             print("Today's Reel has already been posted")
             return
+        elif scheduled and too_soon(posted, today):
+            print("Reels go out every second day, so none today")
+            return
     if not preview and not weekly_picks.month_open(SITE, today):
         print("Off season")
         return
@@ -739,7 +755,7 @@ def build():
         print("The month-end video has today, so no daily Reel")
         return
 
-    style = next_format(posted)
+    style = next_format(daily_only(posted))
     if style == "story" and SITE == "bithoops":
         try:
             if build_story(preview, today, slot, posted):
