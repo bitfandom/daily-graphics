@@ -63,5 +63,15 @@
     "intro": "rise1",
     "closer": 1,
     "format": "classic"
+  },
+  {
+    "at": "2026-12-31",
+    "slot": "pm",
+    "id": "14456a83-0ecb-4293-a690-ddeceef93fff",
+    "name": "Alex Sarr",
+    "verdict": "SELL",
+    "intro": "rise7",
+    "closer": 2,
+    "format": "classic"
   }
 ]
