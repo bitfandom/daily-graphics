@@ -73,5 +73,16 @@
     "intro": "rise7",
     "closer": 2,
     "format": "classic"
+  },
+  {
+    "at": "2027-01-02",
+    "slot": "pm",
+    "id": "c6206e49-4075-4a87-9d29-16e9c52197ee",
+    "name": "Rudy Gobert",
+    "verdict": "SELL",
+    "intro": "story",
+    "closer": null,
+    "format": "story",
+    "story": "gobert"
   }
 ]
